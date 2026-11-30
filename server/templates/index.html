@@ -1374,6 +1374,59 @@
             padding: 3px 6px;
             font-size: 12px;
         }
+
+        /* ===== 第 13 周：运行位置与联网能力 ===== */
+        .cap-section { grid-column: 1 / -1; }
+
+        .cap-head {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+        }
+        .cap-head .context-sub { margin: 0; }
+
+        .cap-mode-btns { display: flex; gap: 6px; }
+        .cap-mode-btns button {
+            background: #0f172a; border: 1px solid #334155; border-radius: 6px;
+            color: #94a3b8; padding: 4px 12px; font-size: 0.78em; cursor: pointer;
+        }
+        .cap-mode-btns button.active { background: #1e3a8a; color: #bfdbfe; border-color: #3b82f6; }
+        .cap-mode-btns button:hover { border-color: #3b82f6; }
+
+        .cap-net-status {
+            display: flex; flex-wrap: wrap; gap: 10px 20px;
+            font-size: 0.78em; color: #94a3b8; margin-bottom: 12px;
+        }
+        .cap-net-status b { color: #f1f5f9; }
+        .cap-net-status .online { color: #6ee7b7; }
+        .cap-net-status .offline { color: #fca5a5; }
+
+        .cap-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 6px; margin-bottom: 14px;
+        }
+        .cap-row {
+            display: flex; align-items: center; gap: 6px;
+            background: #0f172a; border: 1px solid #1e293b;
+            border-left: 3px solid #475569; border-radius: 6px;
+            padding: 6px 8px; font-size: 0.74em; color: #cbd5e1;
+        }
+        .cap-row.available { border-left-color: #22c55e; }
+        .cap-row.degraded { border-left-color: #f59e0b; }
+        .cap-row.unavailable { border-left-color: #ef4444; }
+        .cap-name { font-weight: 600; min-width: 80px; }
+        .cap-loc { color: #64748b; font-size: 0.92em; }
+        .cap-reason { color: #94a3b8; font-size: 0.88em; margin-left: auto; }
+
+        .cap-records {
+            max-height: 200px; overflow-y: auto;
+            font-size: 0.72em; color: #94a3b8;
+        }
+        .cap-record {
+            display: flex; gap: 8px; padding: 3px 0;
+            border-bottom: 1px dashed #1e293b;
+        }
+        .cap-record .ts { color: #64748b; min-width: 70px; }
+        .cap-record .cn { color: #93c5fd; font-weight: 600; min-width: 80px; }
     </style>
 </head>
 <body>
@@ -1460,6 +1513,35 @@
             <div class="pref-versions">
                 <div class="pref-section-title" style="margin-top:0;">配置版本记录（append-only，可回退）</div>
                 <div id="pref-version-list"></div>
+            </div>
+        </section>
+
+        <!-- 第 13 周：运行位置与联网能力（设备/边缘/云端 + 外网判定 + 最近路由） -->
+        <section class="cap-section card" id="capabilities">
+            <div class="cap-head">
+                <div>
+                    <div class="card-title" style="margin-bottom:4px;">
+                        <span class="icon">🌐</span> 运行位置与联网能力（第 13 周）
+                    </div>
+                    <div class="context-sub">
+                        每条能力标注运行位置（device/edge/cloud）与外网依赖；断网时本地能力始终可用，云端能力按降级策略回退。
+                    </div>
+                </div>
+                <div class="cap-mode-btns" id="cap-mode-btns">
+                    <button data-mode="auto">自动探测</button>
+                    <button data-mode="on">强制在线</button>
+                    <button data-mode="off">强制离线</button>
+                </div>
+            </div>
+            <div class="cap-net-status" id="cap-net-status">
+                <span>正在读取外网状态…</span>
+            </div>
+            <div class="cap-grid" id="cap-grid">
+                <div class="empty-text">正在读取能力清单…</div>
+            </div>
+            <div class="pref-section-title">最近实际路由记录（append-only，最新在前）</div>
+            <div class="cap-records" id="cap-records">
+                <div class="empty-text">还没有路由记录。</div>
             </div>
         </section>
 
@@ -2210,6 +2292,9 @@
         refreshInquiry();       // 第 9 周：待答复的主动询问
         updateSources();        // 第 10 周：多来源状态与年龄
         refreshPreferences();   // 第 12 周：提醒偏好、配置版本与前后对照
+        refreshCapabilities();  // 第 13 周：运行位置与联网能力
+        refreshCapNet();        // 第 13 周：外网状态
+        refreshCapRecords();    // 第 13 周：最近路由记录
         setInterval(updateStats, 5000);
         setInterval(updateTaskList, 2000);
         setInterval(updateHelpList, 2000);
@@ -2217,6 +2302,9 @@
         setInterval(updateSources, 2000);
         setInterval(tickSourceAges, 1000);
         setInterval(refreshPreferences, 5000);
+        setInterval(refreshCapabilities, 5000);  // 第 13 周
+        setInterval(refreshCapNet, 3000);        // 第 13 周
+        setInterval(refreshCapRecords, 5000);    // 第 13 周
 
         // 远程采集
         async function collectOnce() {
@@ -2726,6 +2814,105 @@
             }
             refreshPreferences();
         }
+
+        // ==================== 第 13 周：运行位置与联网能力 ====================
+        // 能力清单 / 外网状态 / 离线模式切换 / 最近路由记录
+        // 权威在 server/capability_map.py；前端只做展示与模式切换。
+
+        const CAP_LOC_LABEL = { device: '设备端', edge: '边缘端', cloud: '云端' };
+
+        async function refreshCapabilities() {
+            try {
+                const resp = await fetch('/api/capabilities');
+                if (!resp.ok) return;
+                const data = await resp.json();
+                renderCapGrid(data.capabilities || []);
+                updateCapModeButtons(data.offline_mode || 'auto');
+            } catch (e) { /* 能力面板失败不阻塞其它功能 */ }
+        }
+
+        async function refreshCapNet() {
+            try {
+                const resp = await fetch('/api/capabilities/net');
+                if (!resp.ok) return;
+                const d = await resp.json();
+                const el = document.getElementById('cap-net-status');
+                const cls = d.net_online ? 'online' : 'offline';
+                el.innerHTML = [
+                    `<span>外网: <b class="${cls}">${d.net_online ? '在线' : '离线'}</b></span>`,
+                    `<span>模式: <b>${esc(d.offline_mode)}</b></span>`,
+                    d.net_probe_host ? `<span>探测目标: <b>${esc(d.net_probe_host)}</b></span>` : '',
+                    `<span>缓存剩余: <b>${d.cache_remaining_s}s</b></span>`,
+                ].filter(Boolean).join('');
+            } catch (e) { /* 静默 */ }
+        }
+
+        function renderCapGrid(caps) {
+            const grid = document.getElementById('cap-grid');
+            if (!caps.length) {
+                grid.innerHTML = '<div class="empty-text">暂无能力数据。</div>';
+                return;
+            }
+            grid.innerHTML = caps.map(c => {
+                const statusCls = c.available ? 'available'
+                    : (c.degraded ? 'degraded' : 'unavailable');
+                const locLabel = CAP_LOC_LABEL[c.location] || c.location;
+                const reason = c.available ? '可用'
+                    : (c.reason ? c.reason : (c.degraded ? '降级' : '不可用'));
+                return `<div class="cap-row ${statusCls}">
+                    <span class="cap-name">${esc(c.label || c.capability)}</span>
+                    <span class="cap-loc">${locLabel}</span>
+                    <span class="cap-reason">${esc(reason)}</span>
+                </div>`;
+            }).join('');
+        }
+
+        function updateCapModeButtons(currentMode) {
+            document.querySelectorAll('#cap-mode-btns button').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.mode === currentMode);
+            });
+        }
+
+        async function setCapOfflineMode(mode) {
+            try {
+                await fetch('/api/capabilities/offline_mode', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ mode: mode })
+                });
+                refreshCapabilities();
+                refreshCapNet();
+                refreshCapRecords();
+            } catch (e) { /* 静默 */ }
+        }
+
+        async function refreshCapRecords() {
+            try {
+                const resp = await fetch('/api/capabilities/records?limit=30');
+                if (!resp.ok) return;
+                const d = await resp.json();
+                const el = document.getElementById('cap-records');
+                const records = d.records || [];
+                if (!records.length) {
+                    el.innerHTML = '<div class="empty-text">还没有路由记录。</div>';
+                    return;
+                }
+                el.innerHTML = records.map(r => {
+                    const ts = r.timestamp_text || r.created_at || '';
+                    return `<div class="cap-record">
+                        <span class="ts">${esc(ts)}</span>
+                        <span class="cn">${esc(r.capability || '')}</span>
+                        <span>${esc(r.resolution || '')}</span>
+                        <span style="color:#64748b;">${esc(r.endpoint || '')}</span>
+                    </div>`;
+                }).join('');
+            } catch (e) { /* 静默 */ }
+        }
+
+        // 绑定模式切换按钮
+        document.querySelectorAll('#cap-mode-btns button').forEach(btn => {
+            btn.addEventListener('click', () => setCapOfflineMode(btn.dataset.mode));
+        });
 
         // ==================== 第 8 周：视觉推理结果反馈与人工纠错 ====================
         // 当前查看的图像任务 ID：输入（原图）、模型结果、人工反馈都按它对应
