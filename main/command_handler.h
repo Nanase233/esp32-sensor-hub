@@ -15,6 +15,9 @@
 /* 命令轮询间隔（ms） */
 #define COMMAND_POLL_INTERVAL_MS  2000
 
+/* 第 13 周：设备端能力指纹（心跳时自报给服务端） */
+#define DEVICE_CAPS  "imu,cam,key,led"
+
 /**
  * 初始化命令处理器（创建 FreeRTOS 任务）
  *

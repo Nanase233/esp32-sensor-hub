@@ -63,10 +63,11 @@ static esp_err_t poll_pending_command(pending_cmd_t *cmd)
     strncpy(cmd->type, "imu", sizeof(cmd->type) - 1);
 
     /* 第 10 周：复用心跳上报 IMU 尝试状态，不新增 HTTP 请求。
-     * 参数只使用短代码，服务端按白名单解析。 */
-    char url[192];
+     * 参数只使用短代码，服务端按白名单解析。
+     * 第 13 周：追加 &cap= 自报设备能力指纹。 */
+    char url[224];
     snprintf(url, sizeof(url),
-             "%s/api/collect/pending?device_id=esp32-s3-eye&imu=%s&err=%s&fails=%lu",
+             "%s/api/collect/pending?device_id=esp32-s3-eye&imu=%s&err=%s&fails=%lu&cap=" DEVICE_CAPS,
              SERVER_BASE_URL,
              sampling_state_imu_attempt_code(),
              sampling_state_imu_error_code(),
