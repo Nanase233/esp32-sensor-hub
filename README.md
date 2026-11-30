@@ -53,6 +53,10 @@
 - ✅ “这次不用提醒”只压本轮、到期自动恢复默认；偏好可查看、可单条清除，清除即回到第 9 周默认策略（第 12 周）
 - ✅ 重复提醒次数可取证：`reminder_events` 记录观测/提醒/抑制计数，修改前后 4 次打扰 → 0 次（第 12 周）
 - ✅ 配置版本 append-only：参数变更与回退都生成新版本，历史保留且旧版本仍可解释（第 12 周）
+- ✅ 运行位置清单（device/edge/cloud）：21 条能力按位置分类，前端面板实时展示可用状态（第 13 周）
+- ✅ 外网可达性判定：TCP 探测 + `OFFLINE_MODE` 强制开关（auto/on/off），断网后云端能力自动降级（第 13 周）
+- ✅ 能力路由决策（resolve）：classify_intent / nl_query / stt / tts 统一走 resolve，推理结果附带 runtime + endpoint（第 13 周）
+- ✅ 路由记录 append-only：`capability_records` 表记录每次实际路由，前端可查看最近 30 条（第 13 周）
 
 ## 硬件要求
 
@@ -143,7 +147,8 @@ esp32-imu/
 │   ├── wifi_manager.c         # WiFi 管理器实现
 │   ├── http_uploader.h        # HTTP 上传器头文件（含服务器地址）
 │   ├── http_uploader.c        # HTTP 上传器实现
-│   ├── command_handler.c      # 命令轮询与任务路由（含图像任务）
+│   ├── command_handler.h      # 命令处理头文件（第 13 周：DEVICE_CAPS 能力指纹常量）
+│   ├── command_handler.c      # 命令轮询与任务路由（含图像任务；第 13 周：心跳自报 cap）
 │   ├── image_capture.h        # OV2640 拍照模块头文件
 │   ├── image_capture.c        # OV2640 拍照模块实现
 │   ├── inquiry_handler.h      # 第 9 周：主动询问的设备侧（答复与状态）
@@ -171,6 +176,9 @@ esp32-imu/
 │   ├── reminder_pref.py       # 第 12 周：显式提醒偏好、事件计数、配置版本与回退
 │   ├── test_week12.py         # 第 12 周偏好作用域/重复提醒前后对照测试
 │   ├── week12_evidence.json   # 第 12 周测试原始记录（提交物）
+│   ├── capability_map.py      # 第 13 周：能力清单/外网判定/路由决策/路由记录表
+│   ├── test_week13.py         # 第 13 周能力路由与外网状态测试
+│   ├── week13_evidence.json   # 第 13 周测试原始记录（提交物）
 │   ├── images/                # 采集到的环境图像（运行时生成）
 │   ├── vision/                # 视觉推理模块（第 8 周）
 │   │   ├── models.py          # 统一推理接口/教师基线/学生接入位/拒识逻辑
@@ -795,6 +803,97 @@ venv\Scripts\python.exe test_week11.py    # 回归 20 项
 - 打扰/抑制数字只来自 `reminder_events` 计数，前后对照的条件除“是否记录显式偏好”外完全相同；
 - 配置版本 append-only，每条含来源、参数快照与说明，历史版本仍可解释当时的行为。
 
+### 连接目标端推理与联网服务（第 13 周）
+
+本周问题：系统的能力分布在设备端、边缘端和云端，断网后哪些还能用、哪些该降级？
+
+做法是建一份**运行位置清单**（`capability_map.py`），每条能力标注位置（device/edge/cloud）、
+外网依赖与降级路径。服务端所有需要判断"这个能力现在能不能用"的地方统一调 `resolve(cap)`，
+不再各自硬编码。
+
+**能力清单（21 条）**
+
+| 位置 | 数量 | 典型能力 |
+|---|---|---|
+| device | 5 | imu_read、cam_capture、key_input、led_indicate、local_display |
+| edge | 10 | onnx_inference、intent_classify、nl_query、stt、tts、dashboard、intent_rules 等 |
+| cloud | 6 | cloud_llm、cloud_stt、cloud_tts、cloud_vision、cloud_search、cloud_sync |
+
+设备端能力离线也始终可用；边缘端走本地网络，不依赖外网；云端能力需要外网可达。
+
+**外网可达性判定**
+
+- **自动探测**（默认）：TCP 连接 `NET_PROBE_HOST`（默认 `8.8.8.8:53`），超时 `NET_PROBE_TIMEOUT_S`（默认 2s），结果缓存 `NET_STATE_CACHE_S`（默认 30s）
+- **强制在线**（`OFFLINE_MODE=on`）：跳过探测，始终认为在线
+- **强制离线**（`OFFLINE_MODE=off`）：跳过探测，始终认为离线（开发/演示用）
+
+前端面板可实时切换三种模式（auto/on/off），切换后立即清缓存并刷新。
+
+**路由决策（resolve）**
+
+`resolve(cap)` 返回 `{available, degraded, reason, fallback, endpoint}`：
+
+| 场景 | 结果 |
+|---|---|
+| device 能力 | 始终 `available`，`reason="local_always"` |
+| cloud 已配置 + 在线 | `available`，`reason="configured_online"` |
+| cloud 已配置 + 离线 + 有 fallback | `degraded`，走 fallback |
+| cloud 已配置 + 离线 + 无 fallback | `unavailable`，`reason="net_offline_no_fallback"` |
+| cloud 未配置 + 有 fallback | `degraded`，走 fallback |
+| cloud 未配置 + 无 fallback | `unavailable`，`reason="not_configured_no_fallback"` |
+| 未知能力 | `unavailable`，`reason="unknown_capability"` |
+
+`classify_intent`、`nl_query`、`stt`、`tts` 接口在调用前先 `resolve`，结果写入响应；
+`_store_inference` 额外记录 `runtime`（http/onnx）与 `endpoint`（脱敏后的 host:port）。
+
+**路由记录（capability_records 表）**
+
+每次 resolve 调用都 append 到 `capability_records` 表：`capability / resolution / reason / endpoint / fallback_used / created_at`。
+前端面板展示最近 30 条，`GET /api/capabilities/records?limit=N` 可自定义数量。
+
+**接口**
+
+| 端点 | 说明 |
+|---|---|
+| `GET /api/capabilities` | 能力清单 + 当前可用状态 + offline_mode |
+| `GET /api/capabilities/net` | 外网状态（在线/离线/模式/探测目标/缓存剩余） |
+| `POST /api/capabilities/offline_mode` | 切换离线模式（`{"mode":"auto"/"on"/"off"}`） |
+| `GET /api/capabilities/records?limit=30` | 最近路由记录 |
+
+**设备端改动**
+
+`command_handler.h` 新增 `#define DEVICE_CAPS "imu,cam,key,led"`，心跳 URL 追加 `&cap=` 参数，
+服务端 `/api/collect/pending` 解析并记录设备自报的能力指纹。
+
+**目标端推理**
+
+`TARGET_MODEL_URL` 环境变量优先于 `TEACHER_MODEL_URL`：真设备到位后只需改环境变量即可切换推理入口，
+代码不变。`InferenceResult` 新增 `backend / runtime / latency_ms / endpoint` 四个字段（带默认值 None，
+不影响既有调用方）。
+
+**前端**
+
+新增"🌐 运行位置与联网能力（第 13 周）"面板：能力清单（绿/黄/红三色标注可用/降级/不可用）、
+外网状态栏、auto/on/off 模式切换按钮、最近路由记录列表（5 秒自动刷新）。
+
+**验收**
+
+```bash
+cd server
+venv\Scripts\python.exe test_week13.py    # 20 项；失败即非零退出
+# 原始记录写入 server/week13_evidence.json
+venv\Scripts\python.exe test_week9.py     # 回归 16 项
+venv\Scripts\python.exe test_week11.py    # 回归 20 项
+venv\Scripts\python.exe test_week12.py    # 回归 20 项
+```
+
+**证据口径**
+
+- `test_week13.py` 用临时库、固定参数环境变量，不写生产 `imu_data.db`；
+- 外网探测用短超时（0.3s）+ 短缓存（0.5s），测试不依赖真实网络；
+- `capability_records` 只追加不修改，测试验证条数递增而非精确匹配内容；
+- `InferenceResult` 新字段带默认值，既有构造调用无需改动。
+
 ## 排错指南
 
 ### ESP32 无法读取 IMU
@@ -822,7 +921,15 @@ venv\Scripts\python.exe test_week11.py    # 回归 20 项
 2. **是否已有未决询问**：单飞行，已有一条 `asking` 时新事件不会新建
 3. **原因是否可询问**：低分 / 候选接近不触发询问（属于模型不确定）
 4. **来源是否为回放**：`INQUIRY_ALLOW_REPLAY=0`（默认）时回放图不触发
-5. **是否被显式偏好压掉**：`GET /api/preferences` 看生效偏好与本轮剩余，`GET /api/reminders/stats` 的 `suppress_by_code` 会给出 `session_muted / reason_muted / event_muted / request_muted / event_snoozed`；说“恢复默认提醒”或 `POST /api/preferences/restore_default` 立即恢复
+5. **是否被显式偏好压掉**：`GET /api/preferences` 看生效偏好与本轮剩余，`GET /api/reminders/stats` 的 `suppress_by_code` 会给出 `session_muted / reason_muted / event_muted / request_muted / event_snoozed`；说"恢复默认提醒"或 `POST /api/preferences/restore_default` 立即恢复
+
+### 断网后提示语言增强不可用是否正常
+
+1. **确认外网状态**：`GET /api/capabilities/net` 看 `net_online` 是否为 `false`
+2. **确认能力降级**：`GET /api/capabilities` 看云端能力是否标 `degraded` 或 `unavailable`
+3. **确认 resolve 结果**：`GET /api/capabilities/records?limit=5` 看最近路由是否走了 fallback
+4. **强制离线模式**：如需在断网环境下继续开发，`POST /api/capabilities/offline_mode` 设 `{"mode":"off"}` 跳过探测
+5. **恢复自动探测**：网络恢复后设 `{"mode":"auto"}`，探测成功后云端能力自动恢复可用
 
 ## 技术细节
 

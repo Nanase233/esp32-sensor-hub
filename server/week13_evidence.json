@@ -1,0 +1,472 @@
+{
+  "summary": {
+    "week": 13,
+    "title": "连接目标端推理与联网服务：运行位置清单与能力路由",
+    "pass": 20,
+    "fail": 0,
+    "total": 20,
+    "capabilities_total": 21,
+    "runtimes": [
+      "cloud",
+      "device",
+      "edge"
+    ],
+    "version": "week13-capability@1.0.0",
+    "config": {
+      "OFFLINE_MODE_default": "auto",
+      "NET_PROBE_TIMEOUT_S": 0.3,
+      "NET_STATE_CACHE_S": 0.5
+    },
+    "verification_scope": "近端边缘验证（目标设备验收待补）",
+    "note": "测试用临时库，不写生产 imu_data.db；外网状态通过 OFFLINE_MODE 强制开关控制，避免测试依赖真实网络。"
+  },
+  "cases": [
+    {
+      "case": "T1 _parse_host URL 解析正确",
+      "pass": true,
+      "detail": "测试 6 种 URL 格式",
+      "attribution": "server",
+      "recorded_at": 1796002758.9410934,
+      "cases": [
+        {
+          "url": "https://api.example.com/v1/chat",
+          "host": "api.example.com",
+          "port": null,
+          "ok": true
+        },
+        {
+          "url": "http://localhost:8080/predict",
+          "host": "localhost",
+          "port": 8080,
+          "ok": true
+        },
+        {
+          "url": "https://model.server:443/api",
+          "host": "model.server",
+          "port": 443,
+          "ok": true
+        },
+        {
+          "url": "api.example.com/v1",
+          "host": "api.example.com",
+          "port": null,
+          "ok": true
+        },
+        {
+          "url": "",
+          "host": null,
+          "port": null,
+          "ok": true
+        },
+        {
+          "url": null,
+          "host": null,
+          "port": null,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "case": "T2 _desensitize_endpoint 脱敏只留 host:port",
+      "pass": true,
+      "detail": "测试 4 种 URL",
+      "attribution": "server",
+      "recorded_at": 1796002758.9410934,
+      "cases": [
+        {
+          "url": "https://api.example.com/v1/chat?key=sk-123",
+          "got": "api.example.com",
+          "expected": "api.example.com",
+          "ok": true
+        },
+        {
+          "url": "http://localhost:8080/predict",
+          "got": "localhost:8080",
+          "expected": "localhost:8080",
+          "ok": true
+        },
+        {
+          "url": "",
+          "got": null,
+          "expected": null,
+          "ok": true
+        },
+        {
+          "url": null,
+          "got": null,
+          "expected": null,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "case": "T3 CAPABILITIES 清单完整（21 条，字段齐全，runtime 合法）",
+      "pass": true,
+      "detail": "共 21 条（device=5 edge=10 cloud=6）",
+      "attribution": "server",
+      "recorded_at": 1796002758.9410934,
+      "capabilities_summary": {
+        "total": 21,
+        "device": 5,
+        "edge": 10,
+        "cloud": 6
+      }
+    },
+    {
+      "case": "T4 外网状态：on 强制在线 / off 强制离线 / auto 探测",
+      "pass": true,
+      "detail": "on=online off=offline auto=online",
+      "attribution": "server",
+      "recorded_at": 1796002759.0025282,
+      "state_on": {
+        "state": "online",
+        "mode": "on",
+        "detail": {
+          "forced": true
+        }
+      },
+      "state_off": {
+        "state": "offline",
+        "mode": "off",
+        "detail": {
+          "forced": true
+        }
+      },
+      "state_auto": {
+        "state": "online",
+        "mode": "auto",
+        "detail": {
+          "probes": [
+            {
+              "label": "dns_fallback",
+              "target": "114.114.114.114:53",
+              "ok": true
+            }
+          ],
+          "result": "online"
+        }
+      }
+    },
+    {
+      "case": "T5 本地能力（不需要网络）即使离线也始终可用",
+      "pass": true,
+      "detail": "测试 6 条本地能力",
+      "attribution": "server",
+      "recorded_at": 1796002759.0035386,
+      "results": {
+        "imu_sample": {
+          "available": true,
+          "runtime": "device",
+          "basis": "local_no_net_needed"
+        },
+        "image_capture": {
+          "available": true,
+          "runtime": "device",
+          "basis": "local_no_net_needed"
+        },
+        "vision_onnx": {
+          "available": true,
+          "runtime": "edge",
+          "basis": "local_no_net_needed"
+        },
+        "context_engine": {
+          "available": true,
+          "runtime": "edge",
+          "basis": "local_no_net_needed"
+        },
+        "storage": {
+          "available": true,
+          "runtime": "edge",
+          "basis": "local_no_net_needed"
+        },
+        "dashboard": {
+          "available": true,
+          "runtime": "edge",
+          "basis": "local_no_net_needed"
+        }
+      }
+    },
+    {
+      "case": "T6 云端能力已配置 + 在线 → 可用，走 cloud",
+      "pass": true,
+      "detail": "available=True runtime=cloud basis=configured_and_online",
+      "attribution": "server",
+      "recorded_at": 1796002759.0035386,
+      "resolution": {
+        "available": true,
+        "runtime": "cloud",
+        "degraded_to": null,
+        "hint": "",
+        "net_state": "forced_on",
+        "basis": "configured_and_online"
+      }
+    },
+    {
+      "case": "T7 云端能力离线 + 有 fallback → 降级到 intent_rules",
+      "pass": true,
+      "detail": "degraded_to=intent_rules runtime=edge basis=net_offline_fallback",
+      "attribution": "server",
+      "recorded_at": 1796002759.0045383,
+      "resolution": {
+        "available": true,
+        "runtime": "edge",
+        "degraded_to": "intent_rules",
+        "hint": "语言服务不可用，已回退到规则匹配",
+        "net_state": "forced_off",
+        "basis": "net_offline_fallback"
+      }
+    },
+    {
+      "case": "T8 云端能力已配置 + 离线 + 无 fallback → 不可用",
+      "pass": true,
+      "detail": "available=False hint=语音识别服务未配置或网络不可达，请使用文字输入",
+      "attribution": "server",
+      "recorded_at": 1796002759.0045383,
+      "resolution": {
+        "available": false,
+        "runtime": null,
+        "degraded_to": null,
+        "hint": "语音识别服务未配置或网络不可达，请使用文字输入",
+        "net_state": "forced_off",
+        "basis": "net_offline_no_fallback"
+      }
+    },
+    {
+      "case": "T9 云端能力未配置 + 有 fallback → 降级",
+      "pass": true,
+      "detail": "degraded_to=intent_rules basis=not_configured_fallback",
+      "attribution": "server",
+      "recorded_at": 1796002759.0045383,
+      "resolution": {
+        "available": true,
+        "runtime": "edge",
+        "degraded_to": "intent_rules",
+        "hint": "语言服务不可用，已回退到规则匹配",
+        "net_state": "forced_on",
+        "basis": "not_configured_fallback"
+      }
+    },
+    {
+      "case": "T10 云端能力未配置 + 无 fallback → 不可用",
+      "pass": true,
+      "detail": "available=False hint=STT_API_URL 或 STT_API_KEY 未配置",
+      "attribution": "server",
+      "recorded_at": 1796002759.0045383,
+      "resolution": {
+        "available": false,
+        "runtime": null,
+        "degraded_to": null,
+        "hint": "STT_API_URL 或 STT_API_KEY 未配置",
+        "net_state": "forced_on",
+        "basis": "not_configured_no_fallback"
+      }
+    },
+    {
+      "case": "T11 未知能力 → 不可用",
+      "pass": true,
+      "detail": "hint=未知能力: nonexistent_capability",
+      "attribution": "server",
+      "recorded_at": 1796002759.0045383,
+      "resolution": {
+        "available": false,
+        "runtime": null,
+        "degraded_to": null,
+        "hint": "未知能力: nonexistent_capability",
+        "net_state": "unknown",
+        "basis": "unknown_cap"
+      }
+    },
+    {
+      "case": "T12 record_capability 写入 capability_records 表（append-only）",
+      "pass": true,
+      "detail": "写入 3 条（0 → 3）",
+      "attribution": "server",
+      "recorded_at": 1796002759.0368774,
+      "records": [
+        {
+          "record_id": "rec-fd6556d21ef3",
+          "capability": "target_inference",
+          "runtime": "edge",
+          "degraded": true
+        },
+        {
+          "record_id": "rec-5c1dd498d3eb",
+          "capability": "intent_llm",
+          "runtime": "edge",
+          "degraded": true
+        },
+        {
+          "record_id": "rec-84622a3886ca",
+          "capability": "intent_llm",
+          "runtime": "cloud",
+          "degraded": false
+        }
+      ]
+    },
+    {
+      "case": "T13 GET /api/capabilities 返回完整报告（三视图）",
+      "pass": true,
+      "detail": "version=week13-capability@1.0.0 local=15 cloud=6",
+      "attribution": "server",
+      "recorded_at": 1796002759.0368774,
+      "report_summary": {
+        "version": "week13-capability@1.0.0",
+        "local_vs_cloud": {
+          "cloud_available": 4,
+          "cloud_count": 6,
+          "local_count": 15
+        },
+        "net_state": "online"
+      }
+    },
+    {
+      "case": "T14 GET /api/capabilities/net 返回外网状态",
+      "pass": true,
+      "detail": "state=offline mode=off",
+      "attribution": "server",
+      "recorded_at": 1796002759.0368774,
+      "net_state": {
+        "detail": {
+          "forced": true
+        },
+        "mode": "off",
+        "state": "offline"
+      }
+    },
+    {
+      "case": "T15 POST /api/capabilities/offline_mode 切换 + 校验",
+      "pass": true,
+      "detail": "on=200 invalid=400 auto=200",
+      "attribution": "server",
+      "recorded_at": 1796002759.0383878
+    },
+    {
+      "case": "T16 GET /api/capabilities/records 返回路由记录 + limit 生效",
+      "pass": true,
+      "detail": "返回 2 条记录",
+      "attribution": "server",
+      "recorded_at": 1796002759.0392835,
+      "records": [
+        {
+          "backend": "teacher_http+onnx",
+          "capability": "target_inference",
+          "degraded": true,
+          "detail": "{\"endpoint\": \"model.server:443\"}",
+          "latency_ms": 42.5,
+          "net_state": "online",
+          "record_id": "rec-fd6556d21ef3",
+          "recorded_at": 1796002759.0268052,
+          "request_id": "test-req-003",
+          "runtime": "edge"
+        },
+        {
+          "backend": "rules",
+          "capability": "intent_llm",
+          "degraded": true,
+          "detail": "net_offline_fallback",
+          "latency_ms": null,
+          "net_state": "forced_off",
+          "record_id": "rec-5c1dd498d3eb",
+          "recorded_at": 1796002759.016438,
+          "request_id": "test-req-002",
+          "runtime": "edge"
+        }
+      ]
+    },
+    {
+      "case": "T17 /api/sources 追加 outbound 外网状态字段",
+      "pass": true,
+      "detail": "outbound.state=online mode=on",
+      "attribution": "server",
+      "recorded_at": 1796002759.0401235,
+      "outbound": {
+        "detail": {
+          "forced": true
+        },
+        "mode": "on",
+        "state": "online"
+      }
+    },
+    {
+      "case": "T18 /api/collect/pending 接受 cap 参数（设备能力自报）",
+      "pass": true,
+      "detail": "HTTP 200，cap 参数已解析并记录日志",
+      "attribution": "server",
+      "recorded_at": 1796002759.050197,
+      "response_type": "dict"
+    },
+    {
+      "case": "T19 classify_intent 返回 capability_resolution（降级时附带 enhancement）",
+      "pass": true,
+      "detail": "intent=query_last has_resolution=True",
+      "attribution": "interaction",
+      "recorded_at": 1796002759.063296,
+      "capability_resolution": {
+        "available": true,
+        "basis": "not_configured_fallback",
+        "degraded_to": "intent_rules",
+        "hint": "语言服务不可用，已回退到规则匹配",
+        "net_state": "forced_off",
+        "runtime": "edge"
+      },
+      "enhancement": "语言服务不可用，已回退到规则匹配"
+    },
+    {
+      "case": "T20 InferenceResult 新字段 + 默认值兼容 + TARGET_MODEL_URL 优先",
+      "pass": true,
+      "detail": "新字段=True 默认兼容=True TARGET优先=True",
+      "attribution": "server",
+      "recorded_at": 1796002759.0653152,
+      "inference_result_fields": {
+        "status": "ok",
+        "label": "cat",
+        "score": 0.9,
+        "model_name": null,
+        "model_version": null,
+        "topk": [
+          {
+            "label": "cat",
+            "score": 0.9
+          }
+        ],
+        "usability": "clear",
+        "usability_metrics": {},
+        "is_rejected": false,
+        "rejected_reason": null,
+        "uncertain_note": null,
+        "coarse": null,
+        "score_note": "分数为模型输出分数（未经校准），不代表现实正确率",
+        "coarse_note": "规则粗分类（拓展），不是模型结论，不用于位置或人身安全判断",
+        "backend": "teacher_http",
+        "runtime": "cloud",
+        "latency_ms": 42.5,
+        "endpoint": "model.server:443"
+      },
+      "inference_result_defaults": {
+        "status": "ok",
+        "label": "cat",
+        "score": 0.9,
+        "model_name": null,
+        "model_version": null,
+        "topk": [
+          {
+            "label": "cat",
+            "score": 0.9
+          }
+        ],
+        "usability": "clear",
+        "usability_metrics": {},
+        "is_rejected": false,
+        "rejected_reason": null,
+        "uncertain_note": null,
+        "coarse": null,
+        "score_note": "分数为模型输出分数（未经校准），不代表现实正确率",
+        "coarse_note": "规则粗分类（拓展），不是模型结论，不用于位置或人身安全判断",
+        "backend": null,
+        "runtime": null,
+        "latency_ms": null,
+        "endpoint": null
+      }
+    }
+  ]
+}
