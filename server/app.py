@@ -40,6 +40,9 @@ import source_state as source_state_mod
 # 第 11 周：多源证据组织交互上下文（纯读规则引擎，不改原始观测）
 import context_engine as context_mod
 
+# 第 13 周：运行位置清单与能力路由（外网判定 + 降级决策 + 路由记录）
+import capability_map as cap_mod
+
 app = Flask(__name__)
 CORS(app)  # 允许跨域请求
 
@@ -216,15 +219,46 @@ def classify_intent_by_rules(user_text: str) -> dict:
 def classify_intent(user_text: str) -> dict:
     """
     意图识别入口：优先调用 LLM，失败时回退到规则匹配。
+
+    第 13 周：接入能力路由 resolve("intent_llm")，返回里附带
+    capability_resolution（路由决策结果）和 enhancement（降级时的说明）。
     """
+    # 第 13 周：先查能力路由
+    resolution = cap_mod.resolve("intent_llm")
+
     result = call_llm(user_text)
     if result and result.get("intent") in ("query_last", "collect_new", "capture_image",
                                            "ambiguous", "out_of_scope"):
         result["source"] = "llm"
+        result["capability_resolution"] = resolution
+        # 记录路由
+        cap_mod.record_capability(
+            capability="intent_llm",
+            runtime="cloud",
+            backend="llm_api",
+            degraded=False,
+            net_state=resolution.get("net_state"),
+            request_id=None,
+        )
         return result
+
     # 回退到规则匹配
     result = classify_intent_by_rules(user_text)
     result["source"] = "rules"
+    result["capability_resolution"] = resolution
+    # 降级时的说明
+    if resolution.get("degraded_to"):
+        result["enhancement"] = resolution.get("hint", "")
+    # 记录路由
+    cap_mod.record_capability(
+        capability="intent_llm",
+        runtime=resolution.get("runtime", "edge"),
+        backend="rules",
+        degraded=bool(resolution.get("degraded_to")),
+        net_state=resolution.get("net_state"),
+        detail=resolution.get("basis"),
+        request_id=None,
+    )
     return result
 
 # 数据库文件
@@ -742,10 +776,15 @@ def get_sources():
     """第 10 周：各来源独立状态、数据年龄与对照案例。
 
     纯读接口：不修改原始观测，不清理过期数据。
+
+    第 13 周：追加 outbound（外网可达性）字段。
     """
-    return jsonify(source_state_mod.build_report(
+    report = source_state_mod.build_report(
         DB_FILE, now=source_state_mod.now_epoch()
-    ))
+    )
+    # 第 13 周：追加外网状态
+    report["outbound"] = cap_mod.get_outbound_state()
+    return jsonify(report)
 
 
 # ==================== 第 11 周：交互上下文 API ====================
@@ -906,6 +945,13 @@ def get_pending_task():
     else:
         _update_device_status(c, device_id, now, last_seen_at=now)
     conn.commit()
+
+    # 第 13 周：解析设备自报的能力指纹（cap=imu,cam,key,led）
+    # 只记录日志，不做额外处理；后续可用于判断设备端能力是否匹配任务需求。
+    device_caps = (request.args.get("cap") or "").strip()[:64]
+    if device_caps:
+        logger.info(f"设备能力自报: device_id={device_id} caps={device_caps}",
+                    extra={"request_id": "-"})
 
     # 1. 先检查待执行的图像采集任务（仅 device 来源由设备执行，replay 仅用于回放演示）
     c.execute("""
@@ -1298,6 +1344,14 @@ inquiry_mod.configure(
 app.register_blueprint(inquiry_mod.bp)
 inquiry_mod.init_db()
 
+# ==================== 第 13 周：运行位置清单与能力路由 ====================
+cap_mod.configure(
+    DB_FILE,
+    log=lambda msg, rid=None: logger.info(msg, extra={"request_id": rid or "-"}),
+)
+app.register_blueprint(cap_mod.bp)
+cap_mod.init_db()
+
 
 @app.route("/api/image", methods=["POST"])
 def create_image():
@@ -1653,6 +1707,30 @@ def _store_inference(request_id, result):
     ))
     conn.commit()
     conn.close()
+
+    # 第 13 周：记录本次推理的路由决策（哪个后端、运行位置、是否降级、耗时）
+    try:
+        backend = getattr(result, "backend", None) or result.model_name
+        runtime = getattr(result, "runtime", None)
+        latency_ms = getattr(result, "latency_ms", None)
+        endpoint = getattr(result, "endpoint", None)
+        # 判断是否降级：如果 backend 包含 "onnx" 且配置了 HTTP URL，说明是降级
+        target_url = os.environ.get("TARGET_MODEL_URL", "").strip()
+        teacher_url = os.environ.get("TEACHER_MODEL_URL", "").strip()
+        degraded = bool((target_url or teacher_url) and backend and "onnx" in backend)
+        cap_mod.record_capability(
+            capability="target_inference",
+            runtime=runtime or ("edge" if degraded else "cloud"),
+            backend=backend,
+            degraded=degraded,
+            net_state=cap_mod.get_outbound_state().get("state"),
+            latency_ms=latency_ms,
+            detail=json.dumps({"endpoint": endpoint, "status": result.status}),
+            request_id=request_id,
+        )
+    except Exception as e:
+        logger.warning(f"路由记录写入失败（不影响推理结果）: {e}",
+                       extra={"request_id": request_id})
 
     # 第 9 周：把推理结果接入询问状态。
     #   画面不可用（dark/blur/blocked/模型不可用/解码失败）→ 可能是询问的触发源；
@@ -2322,7 +2400,8 @@ def nl_query():
     logger.info(f"完成处理：intent={intent}, time={processing_time_ms:.0f}ms",
                 extra={"request_id": request_id})
 
-    return jsonify({
+    # 第 13 周：附带能力路由决策结果
+    response = {
         "request_id": request_id,
         "input": user_text,
         "intent": intent,
@@ -2330,7 +2409,14 @@ def nl_query():
         "reasoning": intent_result.get("reasoning", ""),
         "processing_time_ms": round(processing_time_ms, 2),
         **tool_result,
-    })
+    }
+    # 第 13 周：附带能力路由信息（如果 classify_intent 返回了）
+    if "capability_resolution" in intent_result:
+        response["capability_resolution"] = intent_result["capability_resolution"]
+    if "enhancement" in intent_result:
+        response["enhancement"] = intent_result["enhancement"]
+
+    return jsonify(response)
 
 
 @app.route("/api/cancel", methods=["POST"])
@@ -2363,6 +2449,8 @@ def stt():
     接收浏览器上传的音频文件（WAV/WebM/MP3），调用授权语音识别服务。
     返回识别文本 + 置信度。
     服务不可用时返回结构化错误。
+
+    第 13 周：接入能力路由 resolve("stt")，降级文案统一由 capability_map 生成。
     """
     if "file" not in request.files:
         return jsonify({"error": "请上传音频文件", "field": "file"}), 400
@@ -2371,12 +2459,23 @@ def stt():
     if not audio_file.filename:
         return jsonify({"error": "未选择音频文件"}), 400
 
-    # 检查 STT 服务是否可用
+    # 第 13 周：先查能力路由
+    stt_resolution = cap_mod.resolve("stt")
+    if not stt_resolution.get("available"):
+        return jsonify({
+            "error": stt_resolution.get("hint") or "语音识别服务不可用",
+            "fallback": "请使用文字输入",
+            "source": "stt_unavailable",
+            "capability_resolution": stt_resolution,
+        }), 503
+
+    # 兼容旧逻辑：检查 STT 服务是否配置
     if not STT_API_URL or not STT_API_KEY:
         return jsonify({
             "error": "语音识别服务未配置",
             "fallback": "请使用文字输入",
-            "source": "stt_config"
+            "source": "stt_config",
+            "capability_resolution": stt_resolution,
         }), 503
 
     # 构建 multipart 请求调用 STT 服务
@@ -2446,6 +2545,8 @@ def tts():
     文字转语音（TTS）。
     接收文本，调用语音合成服务，返回音频数据（base64）。
     服务不可用时返回结构化错误。
+
+    第 13 周：接入能力路由 resolve("tts")，降级文案统一由 capability_map 生成。
     """
     data = request.get_json() or {}
     text = data.get("text", "").strip()
@@ -2453,12 +2554,23 @@ def tts():
     if not text:
         return jsonify({"error": "请输入要转换的文本"}), 400
 
-    # 检查 TTS 服务是否可用
+    # 第 13 周：先查能力路由
+    tts_resolution = cap_mod.resolve("tts")
+    if not tts_resolution.get("available"):
+        return jsonify({
+            "error": tts_resolution.get("hint") or "语音合成服务不可用",
+            "fallback": "请查看文字结果",
+            "source": "tts_unavailable",
+            "capability_resolution": tts_resolution,
+        }), 503
+
+    # 兼容旧逻辑：检查 TTS 服务是否配置
     if not TTS_API_URL or not TTS_API_KEY:
         return jsonify({
             "error": "语音合成服务未配置",
             "fallback": "请查看文字结果",
-            "source": "tts_config"
+            "source": "tts_config",
+            "capability_resolution": tts_resolution,
         }), 503
 
     # 构建请求调用 TTS 服务
@@ -2509,18 +2621,31 @@ def voice_query():
     语音查询统一入口（第 5 周任务）。
     流程：接收音频 → STT 转文本 → 复用 nl_query 逻辑 → TTS 合成 → 返回音频 + 文本结果。
     记录音频来源（浏览器麦克风）和运行位置（服务端）。
+
+    第 13 周：接入能力路由 resolve("stt")/resolve("tts")，降级文案统一。
     """
     if "file" not in request.files:
         return jsonify({"error": "请上传音频文件"}), 400
 
     audio_file = request.files["file"]
 
-    # 步骤 1: STT 转文本
+    # 第 13 周：先查 STT 能力路由
+    stt_resolution = cap_mod.resolve("stt")
+    if not stt_resolution.get("available"):
+        return jsonify({
+            "error": stt_resolution.get("hint") or "语音识别服务不可用，请使用文字输入",
+            "source": "stt_unavailable",
+            "stage": "stt",
+            "capability_resolution": stt_resolution,
+        }), 503
+
+    # 步骤 1: STT 转文本（兼容旧逻辑）
     if not STT_API_URL or not STT_API_KEY:
         return jsonify({
             "error": "语音识别服务未配置，请使用文字输入",
             "source": "stt_config",
-            "stage": "stt"
+            "stage": "stt",
+            "capability_resolution": stt_resolution,
         }), 503
 
     # 内部调用 STT

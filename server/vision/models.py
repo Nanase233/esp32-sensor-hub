@@ -139,12 +139,19 @@ class InferenceResult:
       rejected       画面不可用或低分/模糊，明确"还不能确定"
       decode_failed  图像无法解码
       unavailable    模型不可用（不伪造结果）
+
+    第 13 周新增字段（带默认值，旧调用方零改动）：
+      backend        实际推理后端名（如 teacher_baseline_http / teacher_baseline_onnx）
+      runtime        运行位置（edge / cloud）
+      latency_ms     推理耗时（毫秒）
+      endpoint       推理端点（脱敏，仅展示 host:port）
     """
 
     def __init__(self, status="ok", label=None, score=None, model_name=None,
                  model_version=None, topk=None, usability="clear",
                  usability_metrics=None, is_rejected=False, rejected_reason=None,
-                 uncertain_note=None, coarse=None):
+                 uncertain_note=None, coarse=None,
+                 backend=None, runtime=None, latency_ms=None, endpoint=None):
         self.status = status
         self.label = label
         self.score = score
@@ -157,6 +164,11 @@ class InferenceResult:
         self.rejected_reason = rejected_reason
         self.uncertain_note = uncertain_note
         self.coarse = coarse
+        # 第 13 周：运行位置与推理计时
+        self.backend = backend
+        self.runtime = runtime
+        self.latency_ms = latency_ms
+        self.endpoint = endpoint
 
     def to_dict(self):
         return {
@@ -174,6 +186,11 @@ class InferenceResult:
             "coarse": self.coarse,
             "score_note": SCORE_NOTE,
             "coarse_note": COARSE_NOTE,
+            # 第 13 周
+            "backend": self.backend,
+            "runtime": self.runtime,
+            "latency_ms": round(self.latency_ms, 2) if self.latency_ms is not None else None,
+            "endpoint": self.endpoint,
         }
 
 
@@ -239,6 +256,21 @@ def decide_acceptance(topk, usability):
     return False, None, None
 
 
+# ==================== 第 13 周：端点脱敏 ====================
+
+def _desensitize_endpoint(url):
+    """从 URL 里提取 host:port 作为脱敏端点（不含 path / query / key）。"""
+    if not url:
+        return None
+    s = url.strip()
+    for prefix in ("https://", "http://"):
+        if s.lower().startswith(prefix):
+            s = s[len(prefix):]
+            break
+    s = s.split("/")[0].split("?")[0]
+    return s or None
+
+
 # ==================== 推理后端（同一接口，可互相替换） ====================
 
 class BaseVisionModel:
@@ -262,10 +294,13 @@ class LocalOnnxModel(BaseVisionModel):
     """本地 ONNX 真实模型（MobileNetV2）——教师基线的本地兜底。
 
     这是真实推理：加载 ONNX 权重、前向计算、softmax 取 top-k。
+    第 13 周：标注 runtime=edge，endpoint=local。
     """
 
     name = "teacher_baseline_onnx"
     available = True
+    runtime = "edge"
+    endpoint = "local"
 
     def __init__(self, model_path=ONNX_MODEL_PATH, labels_path=LABELS_PATH):
         import onnxruntime as ort  # 延迟导入，未安装时不影响其他后端
@@ -312,15 +347,20 @@ class TeacherHttpModel(BaseVisionModel):
       score 必须是 0~1 的有限数值，label 不能为空。
     不符合契约时抛异常，由 TeacherBaselineModel 回退本地 ONNX；
     两者都不可用则明确返回不可用，绝不伪造结果。
+
+    第 13 周：标注 runtime=cloud，endpoint=脱敏 host:port。
     """
 
     name = "teacher_baseline_http"
     available = True
+    runtime = "cloud"
 
     def __init__(self, url, timeout=15, api_key=""):
         self._url = url
         self._timeout = timeout
         self._api_key = api_key or ""
+        # 第 13 周：脱敏端点（只展示 host:port，不含 path / key）
+        self.endpoint = _desensitize_endpoint(url)
 
     @staticmethod
     def _parse_topk(data):
@@ -374,7 +414,11 @@ class TeacherHttpModel(BaseVisionModel):
 
 
 class TeacherBaselineModel(BaseVisionModel):
-    """教师基线入口：HTTP 优先，本地 ONNX 兜底（备用路径的落地）。"""
+    """教师基线入口：HTTP 优先，本地 ONNX 兜底（备用路径的落地）。
+
+    第 13 周：infer() 后通过 _last_backend / _last_runtime / _last_endpoint
+    暴露实际使用的后端信息，供 run_inference() 填入 InferenceResult。
+    """
 
     name = "teacher_baseline"
     available = True
@@ -387,16 +431,28 @@ class TeacherBaselineModel(BaseVisionModel):
             self._onnx = LocalOnnxModel()
         except Exception as e:  # 模型文件缺失或 onnxruntime 未安装
             self._onnx_error = str(e)
+        # 第 13 周：上次推理实际使用的后端信息
+        self._last_backend = None
+        self._last_runtime = None
+        self._last_endpoint = None
 
     def infer(self, image: Image.Image):
         if self._http is not None:
             try:
-                return self._http.infer(image)
+                topk, ver = self._http.infer(image)
+                self._last_backend = self._http.name
+                self._last_runtime = "cloud"
+                self._last_endpoint = self._http.endpoint
+                return topk, ver
             except Exception as e:
                 # 保留原因，最终都不可用时一并返回，便于排错
                 self._http_error = str(e)
         if self._onnx is not None:
-            return self._onnx.infer(image)
+            topk, ver = self._onnx.infer(image)
+            self._last_backend = self._onnx.name
+            self._last_runtime = "edge"
+            self._last_endpoint = "local"
+            return topk, ver
         raise RuntimeError(
             "教师基线不可用：HTTP 推理服务未配置/失败，且本地 ONNX 模型不可用 "
             f"(http={getattr(self, '_http_error', 'not-configured')}; "
@@ -437,14 +493,21 @@ def _teacher_model(teacher_url="", api_key="") -> BaseVisionModel:
 
 
 def get_model() -> BaseVisionModel:
-    """按 MODEL_BACKEND 选择推理后端（进程内单例，避免重复加载模型）。"""
+    """按 MODEL_BACKEND 选择推理后端（进程内单例，避免重复加载模型）。
+
+    第 13 周：TARGET_MODEL_URL 优先于 TEACHER_MODEL_URL（目标端推理入口）。
+    真设备到位后只需改环境变量，代码不动。
+    """
     global _model_singleton
     if _model_singleton is not None:
         return _model_singleton
 
     backend = os.environ.get("MODEL_BACKEND", "auto").lower()
-    teacher_url = os.environ.get("TEACHER_MODEL_URL", "").strip()
-    teacher_key = os.environ.get("TEACHER_MODEL_API_KEY", "").strip()
+    # 第 13 周：TARGET_MODEL_URL 优先（目标端推理），回退到 TEACHER_MODEL_URL
+    teacher_url = (os.environ.get("TARGET_MODEL_URL", "").strip()
+                   or os.environ.get("TEACHER_MODEL_URL", "").strip())
+    teacher_key = (os.environ.get("TARGET_MODEL_API_KEY", "").strip()
+                   or os.environ.get("TEACHER_MODEL_API_KEY", "").strip())
 
     if backend == "student":
         student = StudentModel()
@@ -478,7 +541,10 @@ class _Unavailable(BaseVisionModel):
 # ==================== 统一推理入口 ====================
 
 def run_inference(image_bytes: bytes) -> InferenceResult:
-    """第 8 周统一入口：解码 -> 可用性检查 -> 模型推理 -> 拒识判定。"""
+    """第 8 周统一入口：解码 -> 可用性检查 -> 模型推理 -> 拒识判定。
+
+    第 13 周：包一层计时，返回的 InferenceResult 填入 backend/runtime/latency_ms/endpoint。
+    """
     model = get_model()
     if not model.available:
         return InferenceResult(
@@ -487,6 +553,8 @@ def run_inference(image_bytes: bytes) -> InferenceResult:
             is_rejected=True,
             rejected_reason="model_unavailable",
             uncertain_note=model.unavailable_reason or REJECT_NOTES["model_unavailable"],
+            runtime=getattr(model, "runtime", None),
+            endpoint=getattr(model, "endpoint", None),
         )
 
     # 1. 解码
@@ -501,15 +569,18 @@ def run_inference(image_bytes: bytes) -> InferenceResult:
             is_rejected=True,
             rejected_reason="decode_failed",
             uncertain_note=REJECT_NOTES["decode_failed"],
+            runtime=getattr(model, "runtime", None),
         )
 
     # 2. 画面可用性/遮挡前置检查（保底任务）
     check = check_usability(image)
 
-    # 3. 真实模型推理
+    # 3. 真实模型推理（第 13 周：计时）
+    t0 = time.time()
     try:
         topk, model_version = model.infer(image)
     except Exception as e:
+        latency_ms = (time.time() - t0) * 1000
         return InferenceResult(
             status="unavailable",
             model_name=model.name,
@@ -518,7 +589,15 @@ def run_inference(image_bytes: bytes) -> InferenceResult:
             is_rejected=True,
             rejected_reason="model_unavailable",
             uncertain_note=f"推理失败: {e}",
+            latency_ms=latency_ms,
+            runtime=getattr(model, "runtime", None),
         )
+    latency_ms = (time.time() - t0) * 1000
+
+    # 第 13 周：从模型对象读取实际后端信息（TeacherBaselineModel 会在 infer 后更新）
+    actual_backend = getattr(model, "_last_backend", None) or model.name
+    actual_runtime = getattr(model, "_last_runtime", None) or getattr(model, "runtime", None)
+    actual_endpoint = getattr(model, "_last_endpoint", None) or getattr(model, "endpoint", None)
 
     # 4. 拒识判定
     is_rejected, reason, note = decide_acceptance(topk, check["usability"])
@@ -536,4 +615,9 @@ def run_inference(image_bytes: bytes) -> InferenceResult:
         rejected_reason=reason,
         uncertain_note=note,
         coarse=None if is_rejected else coarse_category(topk[0][0]),
+        # 第 13 周
+        backend=actual_backend,
+        runtime=actual_runtime,
+        latency_ms=latency_ms,
+        endpoint=actual_endpoint,
     )
