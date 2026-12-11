@@ -26,7 +26,7 @@
       "pass": true,
       "detail": "测试 6 种 URL 格式",
       "attribution": "server",
-      "recorded_at": 1796002758.9410934,
+      "recorded_at": 1796354056.3907266,
       "cases": [
         {
           "url": "https://api.example.com/v1/chat",
@@ -71,7 +71,7 @@
       "pass": true,
       "detail": "测试 4 种 URL",
       "attribution": "server",
-      "recorded_at": 1796002758.9410934,
+      "recorded_at": 1796354056.3907266,
       "cases": [
         {
           "url": "https://api.example.com/v1/chat?key=sk-123",
@@ -104,7 +104,7 @@
       "pass": true,
       "detail": "共 21 条（device=5 edge=10 cloud=6）",
       "attribution": "server",
-      "recorded_at": 1796002758.9410934,
+      "recorded_at": 1796354056.3907266,
       "capabilities_summary": {
         "total": 21,
         "device": 5,
@@ -117,7 +117,7 @@
       "pass": true,
       "detail": "on=online off=offline auto=online",
       "attribution": "server",
-      "recorded_at": 1796002759.0025282,
+      "recorded_at": 1796354056.457487,
       "state_on": {
         "state": "online",
         "mode": "on",
@@ -152,7 +152,7 @@
       "pass": true,
       "detail": "测试 6 条本地能力",
       "attribution": "server",
-      "recorded_at": 1796002759.0035386,
+      "recorded_at": 1796354056.457487,
       "results": {
         "imu_sample": {
           "available": true,
@@ -191,7 +191,7 @@
       "pass": true,
       "detail": "available=True runtime=cloud basis=configured_and_online",
       "attribution": "server",
-      "recorded_at": 1796002759.0035386,
+      "recorded_at": 1796354056.4584897,
       "resolution": {
         "available": true,
         "runtime": "cloud",
@@ -206,7 +206,7 @@
       "pass": true,
       "detail": "degraded_to=intent_rules runtime=edge basis=net_offline_fallback",
       "attribution": "server",
-      "recorded_at": 1796002759.0045383,
+      "recorded_at": 1796354056.4584897,
       "resolution": {
         "available": true,
         "runtime": "edge",
@@ -221,7 +221,7 @@
       "pass": true,
       "detail": "available=False hint=语音识别服务未配置或网络不可达，请使用文字输入",
       "attribution": "server",
-      "recorded_at": 1796002759.0045383,
+      "recorded_at": 1796354056.4584897,
       "resolution": {
         "available": false,
         "runtime": null,
@@ -236,7 +236,7 @@
       "pass": true,
       "detail": "degraded_to=intent_rules basis=not_configured_fallback",
       "attribution": "server",
-      "recorded_at": 1796002759.0045383,
+      "recorded_at": 1796354056.4584897,
       "resolution": {
         "available": true,
         "runtime": "edge",
@@ -251,7 +251,7 @@
       "pass": true,
       "detail": "available=False hint=STT_API_URL 或 STT_API_KEY 未配置",
       "attribution": "server",
-      "recorded_at": 1796002759.0045383,
+      "recorded_at": 1796354056.4584897,
       "resolution": {
         "available": false,
         "runtime": null,
@@ -266,7 +266,7 @@
       "pass": true,
       "detail": "hint=未知能力: nonexistent_capability",
       "attribution": "server",
-      "recorded_at": 1796002759.0045383,
+      "recorded_at": 1796354056.4584897,
       "resolution": {
         "available": false,
         "runtime": null,
@@ -281,22 +281,22 @@
       "pass": true,
       "detail": "写入 3 条（0 → 3）",
       "attribution": "server",
-      "recorded_at": 1796002759.0368774,
+      "recorded_at": 1796354056.4910471,
       "records": [
         {
-          "record_id": "rec-fd6556d21ef3",
+          "record_id": "rec-7a346c1f242a",
           "capability": "target_inference",
           "runtime": "edge",
           "degraded": true
         },
         {
-          "record_id": "rec-5c1dd498d3eb",
+          "record_id": "rec-e02799c860a1",
           "capability": "intent_llm",
           "runtime": "edge",
           "degraded": true
         },
         {
-          "record_id": "rec-84622a3886ca",
+          "record_id": "rec-6c336bac09b1",
           "capability": "intent_llm",
           "runtime": "cloud",
           "degraded": false
@@ -308,7 +308,7 @@
       "pass": true,
       "detail": "version=week13-capability@1.0.0 local=15 cloud=6",
       "attribution": "server",
-      "recorded_at": 1796002759.0368774,
+      "recorded_at": 1796354056.492048,
       "report_summary": {
         "version": "week13-capability@1.0.0",
         "local_vs_cloud": {
@@ -324,7 +324,7 @@
       "pass": true,
       "detail": "state=offline mode=off",
       "attribution": "server",
-      "recorded_at": 1796002759.0368774,
+      "recorded_at": 1796354056.493045,
       "net_state": {
         "detail": {
           "forced": true
@@ -338,14 +338,14 @@
       "pass": true,
       "detail": "on=200 invalid=400 auto=200",
       "attribution": "server",
-      "recorded_at": 1796002759.0383878
+      "recorded_at": 1796354056.493045
     },
     {
       "case": "T16 GET /api/capabilities/records 返回路由记录 + limit 生效",
       "pass": true,
       "detail": "返回 2 条记录",
       "attribution": "server",
-      "recorded_at": 1796002759.0392835,
+      "recorded_at": 1796354056.493045,
       "records": [
         {
           "backend": "teacher_http+onnx",
@@ -354,8 +354,8 @@
           "detail": "{\"endpoint\": \"model.server:443\"}",
           "latency_ms": 42.5,
           "net_state": "online",
-          "record_id": "rec-fd6556d21ef3",
-          "recorded_at": 1796002759.0268052,
+          "record_id": "rec-7a346c1f242a",
+          "recorded_at": 1796354056.481522,
           "request_id": "test-req-003",
           "runtime": "edge"
         },
@@ -366,8 +366,8 @@
           "detail": "net_offline_fallback",
           "latency_ms": null,
           "net_state": "forced_off",
-          "record_id": "rec-5c1dd498d3eb",
-          "recorded_at": 1796002759.016438,
+          "record_id": "rec-e02799c860a1",
+          "recorded_at": 1796354056.471,
           "request_id": "test-req-002",
           "runtime": "edge"
         }
@@ -378,7 +378,7 @@
       "pass": true,
       "detail": "outbound.state=online mode=on",
       "attribution": "server",
-      "recorded_at": 1796002759.0401235,
+      "recorded_at": 1796354056.4945545,
       "outbound": {
         "detail": {
           "forced": true
@@ -392,7 +392,7 @@
       "pass": true,
       "detail": "HTTP 200，cap 参数已解析并记录日志",
       "attribution": "server",
-      "recorded_at": 1796002759.050197,
+      "recorded_at": 1796354056.5050747,
       "response_type": "dict"
     },
     {
@@ -400,7 +400,7 @@
       "pass": true,
       "detail": "intent=query_last has_resolution=True",
       "attribution": "interaction",
-      "recorded_at": 1796002759.063296,
+      "recorded_at": 1796354056.5165486,
       "capability_resolution": {
         "available": true,
         "basis": "not_configured_fallback",
@@ -416,7 +416,7 @@
       "pass": true,
       "detail": "新字段=True 默认兼容=True TARGET优先=True",
       "attribution": "server",
-      "recorded_at": 1796002759.0653152,
+      "recorded_at": 1796354056.5185535,
       "inference_result_fields": {
         "status": "ok",
         "label": "cat",

@@ -49,3 +49,21 @@ Thumbs.db
 # 临时文件
 *.tmp
 *.temp
+
+# VPS 部署相关（不提交）
+server/vendor/
+deploy.json
+vps_upload.py
+deploy_stop.json
+
+# VPS 凭据（包含 Basic Auth 密码，不提交）
+main/vps_credentials.h
+
+# 其他临时文件
+_w11_ui.png
+calib_usality.py
+diag_com5.py
+e2e_week8.py
+test_serial.py
+smoke_onnx.py
+.workbuddy/

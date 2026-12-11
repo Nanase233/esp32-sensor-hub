@@ -21,7 +21,9 @@
 
 #include "button_handler.h"
 #include "inquiry_handler.h"
+#include "offline_buffer.h"
 #include "wifi_manager.h"
+#include "vps_credentials.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_http_client.h"
@@ -52,8 +54,8 @@ static const char *TAG = "BTN";
 /* 服务端回应轮询间隔（ms） */
 #define RESPONSE_POLL_INTERVAL_MS  2000
 
-/* 服务端基础 URL */
-#define SERVER_BASE_URL     "http://10.1.41.179:5000"
+/* 服务端基础 URL（VPS 部署） */
+#define SERVER_BASE_URL     "http://123.58.43.162/groups/liuyu"
 
 /* HTTP 响应缓冲区大小 */
 #define HTTP_RESP_BUF_SIZE  512
@@ -190,6 +192,48 @@ static void update_inquiry_led(void)
     gpio_set_level(LED_GPIO, on ? 1 : 0);
 }
 
+/* ==================== 第 14 周：离线待发送 / 队列溢出提示（LED 仲裁续） ==================== */
+
+/**
+ * 离线缓存状态的 LED 节律
+ *
+ * 延续第 9 周建立的优先级链，把第 14 周新增的两类状态排在最低位：
+ *   P0 求助回应 > P1 询问待答复 > P2 离线待发送 > P3 缓存溢出丢弃
+ *
+ * 对应任务要求「缓存满或数据丢失时不能静默隐藏」：
+ *   P2 每 3s 单闪一次   → 本地已保存、远端还没收到；
+ *   P3 每 1.5s 三连闪   → 缓存已满、正在丢弃最旧数据（节律更急促，与 P2 明显区分）。
+ * 两者都只在 P0/P1 空闲时接管；待发送队列清空后自动回到常灭。
+ */
+static void update_offline_led(void)
+{
+    if (help_owns_feedback()) {
+        return;   /* P0 占用 LED */
+    }
+    if (inquiry_handler_is_asking()) {
+        return;   /* P1 占用 LED：update_inquiry_led() 已经在闪 */
+    }
+
+    if (offline_buffer_pending() == 0) {
+        led_off();
+        return;
+    }
+
+    if (offline_buffer_dropped() > 0) {
+        /* P3 三连闪：亮 80 / 灭 80 / 亮 80 / 灭 80 / 亮 80 / 灭至 1500ms */
+        uint32_t phase_ms = (uint32_t)((esp_timer_get_time() / 1000) % 1500);
+        bool on = (phase_ms < 80) ||
+                  (phase_ms >= 160 && phase_ms < 240) ||
+                  (phase_ms >= 320 && phase_ms < 400);
+        gpio_set_level(LED_GPIO, on ? 1 : 0);
+        return;
+    }
+
+    /* P2 单闪：亮 150 / 灭至 3000ms */
+    uint32_t phase_ms = (uint32_t)((esp_timer_get_time() / 1000) % 3000);
+    gpio_set_level(LED_GPIO, phase_ms < 150 ? 1 : 0);
+}
+
 /* ==================== HTTP 通信 ==================== */
 
 /**
@@ -244,6 +288,7 @@ static esp_err_t upload_help_request(const char *request_id)
     }
 
     esp_http_client_set_header(client, "Content-Type", "application/json");
+    esp_http_client_set_header(client, "Authorization", VPS_AUTH_TOKEN);
     esp_http_client_set_post_field(client, json_str, strlen(json_str));
 
     esp_err_t err = esp_http_client_perform(client);
@@ -292,6 +337,9 @@ static esp_err_t poll_help_response(char *status, size_t status_size)
         status[0] = '\0';
         return ESP_OK;
     }
+
+    /* VPS Basic Auth */
+    esp_http_client_set_header(client, "Authorization", VPS_AUTH_TOKEN);
 
     esp_err_t err = esp_http_client_open(client, 0);
     if (err != ESP_OK) {
@@ -464,6 +512,9 @@ static void button_handler_task(void *pvParameters)
         /* 5. 第 9 周：清理过期询问 + 更新询问提示 LED（求助优先） */
         inquiry_handler_tick();
         update_inquiry_led();
+
+        /* 6. 第 14 周：离线待发送 / 队列溢出 LED（排在 P0、P1 之后） */
+        update_offline_led();
 
         vTaskDelay(pdMS_TO_TICKS(BUTTON_POLL_INTERVAL_MS));
     }

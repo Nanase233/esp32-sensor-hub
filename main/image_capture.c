@@ -85,6 +85,7 @@ static esp_err_t post_json(const char *url, const char *json_body)
     }
 
     esp_http_client_set_header(client, "Content-Type", "application/json");
+    esp_http_client_set_header(client, "Authorization", VPS_AUTH_TOKEN);
     esp_http_client_set_post_field(client, json_body, strlen(json_body));
 
     esp_err_t err = esp_http_client_perform(client);
@@ -164,6 +165,7 @@ static esp_err_t upload_jpeg(const char *request_id, const uint8_t *buf,
 
     esp_http_client_set_header(client, "Content-Type", "image/jpeg");
     esp_http_client_set_header(client, "X-Capture-Ts", ts_header);
+    esp_http_client_set_header(client, "Authorization", VPS_AUTH_TOKEN);
 
     esp_err_t err = esp_http_client_open(client, len);
     if (err != ESP_OK) {

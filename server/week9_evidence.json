@@ -65,8 +65,8 @@
         "correct_mute_s": 1800.0
       },
       "session": {
-        "session_id": "sess-dd9a4d29",
-        "remaining_s": 895.7
+        "session_id": "sess-2abc32f5",
+        "remaining_s": 895.8
       },
       "config_version": 32
     },
@@ -82,8 +82,8 @@
       "pass": true,
       "detail": "reason=blocked question=镜头可能被挡住了，这一张看不出周围情况。要重拍一张吗？",
       "attribution": "device",
-      "recorded_at": 1796002763.732492,
-      "request_id": "4f4f2f50",
+      "recorded_at": 1796354047.7903478,
+      "request_id": "e2fd525f",
       "inquiry": {
         "answered_at": null,
         "attempt_no": 0,
@@ -91,24 +91,24 @@
         "config_version": 32,
         "cooldown_remaining_s": 0,
         "cooldown_until": null,
-        "created_at": 1796002763.707027,
-        "created_at_text": "2026-11-30 09:39:23",
+        "created_at": 1796354047.7636807,
+        "created_at_text": "2026-12-04 11:14:07",
         "decision": null,
         "decision_channel": null,
         "device_id": "esp32-s3-eye",
-        "event_key": "f6c57c7d85dca711",
-        "expires_at": 1796002765.707027,
+        "event_key": "9b7bcba375191690",
+        "expires_at": 1796354049.7636807,
         "feedback": null,
-        "inquiry_id": "inq-af441ac5e9",
+        "inquiry_id": "inq-8016d57675",
         "max_retake": 2,
         "note": null,
         "question": "镜头可能被挡住了，这一张看不出周围情况。要重拍一张吗？",
         "reason": "blocked",
         "reason_label": "画面被遮挡",
         "remaining_s": 2,
-        "request_id": "4f4f2f50",
+        "request_id": "e2fd525f",
         "retake_request_id": null,
-        "session_id": "sess-dd9a4d29",
+        "session_id": "sess-2abc32f5",
         "source": "device",
         "status": "asking",
         "trigger": "device",
@@ -120,118 +120,118 @@
       "pass": true,
       "detail": "status=declined cooldown=30s",
       "attribution": "interaction",
-      "recorded_at": 1796002763.7484608,
-      "inquiry_id": "inq-af441ac5e9"
+      "recorded_at": 1796354047.802906,
+      "inquiry_id": "inq-8016d57675"
     },
     {
       "case": "T3 拒绝后不反复打扰",
       "pass": true,
       "detail": "新事件未产生询问（记录数 1 → 1）",
       "attribution": "interaction",
-      "recorded_at": 1796002763.8176885,
-      "request_id": "d4e05638"
+      "recorded_at": 1796354047.8790965,
+      "request_id": "590dbfc4"
     },
     {
       "case": "T4 重复答复不生效",
       "pass": true,
       "detail": "code=409 error=询问已是 declined 状态，本次答复不再生效",
       "attribution": "interaction",
-      "recorded_at": 1796002763.8197005,
-      "inquiry_id": "inq-af441ac5e9"
+      "recorded_at": 1796354047.8800962,
+      "inquiry_id": "inq-8016d57675"
     },
     {
       "case": "T5 暗光事件触发询问",
       "pass": true,
       "detail": "reason=dark 剩余=2s",
       "attribution": "model",
-      "recorded_at": 1796002764.1673849,
-      "request_id": "6ef34f5d"
+      "recorded_at": 1796354048.1507077,
+      "request_id": "5758b16a"
     },
     {
       "case": "T6 超时未答复按忽略处理",
       "pass": true,
       "detail": "status=expired decision=ignore",
       "attribution": "interaction",
-      "recorded_at": 1796002766.5938716,
-      "inquiry_id": "inq-05f6849472"
+      "recorded_at": 1796354050.564878,
+      "inquiry_id": "inq-b9ebc08f45"
     },
     {
       "case": "T7 超时后同原因不重复询问",
       "pass": true,
       "detail": "记录数 2 → 2",
       "attribution": "interaction",
-      "recorded_at": 1796002766.6968832,
-      "request_id": "30bf072a"
+      "recorded_at": 1796354050.6749942,
+      "request_id": "fe889261"
     },
     {
       "case": "T8 模型失败场景触发询问",
       "pass": true,
       "detail": "trigger=model question=识别服务当前不可用，重拍也可能判不了。要再试一张吗？",
       "attribution": "model",
-      "recorded_at": 1796002766.8030622,
-      "request_id": "7c369e19"
+      "recorded_at": 1796354050.8177621,
+      "request_id": "d09811d5"
     },
     {
       "case": "T9 误判纠正（其实可用）",
       "pass": true,
       "detail": "status=dismissed 重拍=None 纠错表记录=0",
       "attribution": "interaction",
-      "recorded_at": 1796002766.8171756,
-      "inquiry_id": "inq-653359f3cc"
+      "recorded_at": 1796354050.8319561,
+      "inquiry_id": "inq-51ebece0c2"
     },
     {
       "case": "T10 误判纠正后不重复询问",
       "pass": true,
       "detail": "记录数 3 → 3",
       "attribution": "interaction",
-      "recorded_at": 1796002766.9117522,
-      "request_id": "b3c42629"
+      "recorded_at": 1796354050.9246376,
+      "request_id": "d10916d3"
     },
     {
       "case": "T11 解码失败触发询问",
       "pass": true,
       "detail": "reason=decode_failed",
       "attribution": "server",
-      "recorded_at": 1796002767.0405717,
-      "request_id": "26a16a4a"
+      "recorded_at": 1796354051.0526268,
+      "request_id": "5788d689"
     },
     {
       "case": "T12 确认重拍后进入原有图像任务流",
       "pass": true,
-      "detail": "status=confirmed 新任务=3826ac67 attempt=1",
+      "detail": "status=confirmed 新任务=ff02e9bb attempt=1",
       "attribution": "interaction",
-      "recorded_at": 1796002767.0592577,
-      "inquiry_id": "inq-36198a2127"
+      "recorded_at": 1796354051.0806696,
+      "inquiry_id": "inq-e9f2bf549f"
     },
     {
       "case": "T13 重拍可用则关闭询问",
       "pass": true,
       "detail": "status=resolved",
       "attribution": "interaction",
-      "recorded_at": 1796002767.2124119,
-      "inquiry_id": "inq-36198a2127"
+      "recorded_at": 1796354051.1772823,
+      "inquiry_id": "inq-e9f2bf549f"
     },
     {
       "case": "T14 重拍上限后停止追问并建议求助",
       "pass": true,
       "detail": "二次询问=True status=exhausted note=已重拍 2 次仍不可用，建议改用求助",
       "attribution": "interaction",
-      "recorded_at": 1796002767.5173128,
-      "inquiry_id": "inq-66874640f6"
+      "recorded_at": 1796354051.4941304,
+      "inquiry_id": "inq-4dbc210c64"
     },
     {
       "case": "T15 单飞行（不连环弹窗）",
       "pass": true,
-      "detail": "第一条=inq-a1212f07f8 当前=inq-a1212f07f8",
+      "detail": "第一条=inq-5e858ee89c 当前=inq-5e858ee89c",
       "attribution": "interaction",
-      "recorded_at": 1796002767.6484284
+      "recorded_at": 1796354051.6529932
     },
     {
       "case": "T16 询问不影响既有接口语义",
       "pass": true,
       "detail": "未知任务=404 IMU=201",
       "attribution": "server",
-      "recorded_at": 1796002767.670481
+      "recorded_at": 1796354051.6730475
     }
   ]
 }

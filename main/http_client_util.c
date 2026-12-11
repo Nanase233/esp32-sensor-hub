@@ -6,6 +6,7 @@
  */
 
 #include "http_client_util.h"
+#include "vps_credentials.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include <string.h>
@@ -25,6 +26,9 @@ int http_util_get_text(const char *url, char *resp_buf, size_t buf_size)
         ESP_LOGW(TAG, "HTTP GET 初始化失败");
         return -1;
     }
+
+    /* VPS Basic Auth */
+    esp_http_client_set_header(client, "Authorization", VPS_AUTH_TOKEN);
 
     /* 使用 open + fetch_headers + read 方式，确保能读取响应体 */
     esp_err_t err = esp_http_client_open(client, 0);
@@ -81,6 +85,7 @@ esp_err_t http_util_post_json(const char *url, const char *json_body)
     }
 
     esp_http_client_set_header(client, "Content-Type", "application/json");
+    esp_http_client_set_header(client, "Authorization", VPS_AUTH_TOKEN);
     esp_http_client_set_post_field(client, body, strlen(body));
 
     esp_err_t err = esp_http_client_open(client, strlen(body));

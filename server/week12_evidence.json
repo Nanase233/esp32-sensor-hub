@@ -62,8 +62,8 @@
     },
     "config": {
       "session": {
-        "session_id": "sess-ec56232b",
-        "started_at": 1796002778.257521,
+        "session_id": "sess-0cdac9ba",
+        "started_at": 1796354054.4522185,
         "definition": "服务端进程一次启动 = 一轮；重启或 TTL 到期即结束"
       },
       "params": {
@@ -150,13 +150,13 @@
     {
       "case": "T1 四张新表 + 默认配置 v1 + 本轮（进程一轮）口径",
       "pass": true,
-      "detail": "v1={'session_ttl_s': 900.0, 'snooze_s': 120.0, 'reason_mute_s': 86400.0, 'correct_mute_s': 300.0} session=sess-ec56232b 剩余=900s",
+      "detail": "v1={'session_ttl_s': 900.0, 'snooze_s': 120.0, 'reason_mute_s': 86400.0, 'correct_mute_s': 300.0} session=sess-0cdac9ba 剩余=900s",
       "attribution": "server",
-      "recorded_at": 1796002778.534505,
+      "recorded_at": 1796354054.7466526,
       "overview": {
-        "session_id": "sess-ec56232b",
-        "session_started_at": 1796002778.257521,
-        "session_started_at_text": "2026-11-30 09:39:38",
+        "session_id": "sess-0cdac9ba",
+        "session_started_at": 1796354054.4522185,
+        "session_started_at_text": "2026-12-04 11:14:14",
         "session_ttl_s": 900.0,
         "session_remaining_s": 900,
         "session_muted": false,
@@ -175,8 +175,8 @@
       },
       "version_v1": {
         "version": 1,
-        "created_at": 1796002778.4487817,
-        "created_at_text": "2026-11-30 09:39:38",
+        "created_at": 1796354054.6505747,
+        "created_at_text": "2026-12-04 11:14:14",
         "source": "default",
         "source_label": "默认配置快照",
         "from_version": null,
@@ -195,14 +195,14 @@
       "pass": true,
       "detail": "key=b7e5acbae94db430",
       "attribution": "server",
-      "recorded_at": 1796002778.534505
+      "recorded_at": 1796354054.7466526
     },
     {
       "case": "T3 修改前基线：4 次同类事件 → 4 次都真的打扰了用户",
       "pass": true,
       "detail": "trigger=+4 suppress=+0（默认策略会重复提醒）",
       "attribution": "interaction",
-      "recorded_at": 1796002778.7098334,
+      "recorded_at": 1796354054.938667,
       "before_after": {
         "policy": "默认策略（第 9 周记录级冷却，无显式偏好）",
         "events": 4,
@@ -223,21 +223,21 @@
       "pass": true,
       "detail": "seen=2 trigger=1 suppress_code=already_asked",
       "attribution": "server",
-      "recorded_at": 1796002778.720907,
+      "recorded_at": 1796354054.9485638,
       "event": {
         "event_key": "9249443fbfa2c179",
         "reason": "blocked",
         "request_id": "w12-blocked-1",
-        "session_id": "sess-ec56232b",
-        "inquiry_id": "inq-f53d146c09",
-        "first_seen_at": 1796002778.5549052,
-        "last_seen_at": 1796002778.7108777,
-        "first_seen_at_text": "2026-11-30 09:39:38",
+        "session_id": "sess-0cdac9ba",
+        "inquiry_id": "inq-5fc0eed696",
+        "first_seen_at": 1796354054.7714524,
+        "last_seen_at": 1796354054.9396684,
+        "first_seen_at_text": "2026-12-04 11:14:14",
         "seen_count": 2,
         "trigger_count": 1,
         "suppress_count": 1,
         "last_suppress_code": "already_asked",
-        "last_suppress_at_text": "2026-11-30 09:39:38",
+        "last_suppress_at_text": "2026-12-04 11:14:14",
         "last_suppress_pref": null,
         "config_version": 1
       }
@@ -245,41 +245,41 @@
     {
       "case": "T5 F3 忽略（这次不用提醒）→ 只静音本轮，到期时间=本轮结束",
       "pass": true,
-      "detail": "scope=session expires=2026-11-30 09:54:38 v1→v2",
+      "detail": "scope=session expires=2026-12-04 11:29:14 v1→v2",
       "attribution": "interaction",
-      "recorded_at": 1796002778.8117952,
-      "inquiry_id": "inq-78543293bb",
+      "recorded_at": 1796354055.050155,
+      "inquiry_id": "inq-5abeeaebb2",
       "preference": {
         "action": "mute",
-        "expires_at": 1796003678.257521,
-        "expires_at_text": "2026-11-30 09:54:38",
+        "expires_at": 1796354954.4522185,
+        "expires_at_text": "2026-12-04 11:29:14",
         "from_version": 1,
-        "hint": "；已记录偏好：本轮静音（v1 → v2，至 2026-11-30 09:54:38）",
+        "hint": "；已记录偏好：本轮静音（v1 → v2，至 2026-12-04 11:29:14）",
         "kind": "ignore",
-        "pref_id": "pref-6d8d31de5e",
+        "pref_id": "pref-40835a4a53",
         "scope": "session",
         "scope_label": "本轮",
         "version": 2
       },
       "preferences": [
         {
-          "pref_id": "pref-6d8d31de5e",
+          "pref_id": "pref-40835a4a53",
           "scope": "session",
           "scope_label": "本轮",
-          "scope_key": "sess-ec56232b",
+          "scope_key": "sess-0cdac9ba",
           "action": "mute",
           "reason": "blocked",
           "request_id": "w12-blocked-5",
           "event_key": "3daebcee23c6e572",
-          "session_id": "sess-ec56232b",
-          "inquiry_id": "inq-78543293bb",
+          "session_id": "sess-0cdac9ba",
+          "inquiry_id": "inq-5abeeaebb2",
           "feedback": "ignore",
           "feedback_label": "忽略（这次不用提醒）",
           "channel": "ui",
-          "created_at": 1796002778.7951431,
-          "created_at_text": "2026-11-30 09:39:38",
-          "expires_at": 1796003678.257521,
-          "expires_at_text": "2026-11-30 09:54:38",
+          "created_at": 1796354055.0300126,
+          "created_at_text": "2026-12-04 11:14:15",
+          "expires_at": 1796354954.4522185,
+          "expires_at_text": "2026-12-04 11:29:14",
           "remaining_s": 899,
           "config_version": 2,
           "note": "F3 忽略：本轮不再提醒，本轮结束自动恢复默认"
@@ -291,7 +291,7 @@
       "pass": true,
       "detail": "before trigger=+4 after trigger=+0 suppress=+4",
       "attribution": "interaction",
-      "recorded_at": 1796002778.9070299,
+      "recorded_at": 1796354055.145359,
       "before_after": {
         "before": {
           "policy": "默认策略（第 9 周记录级冷却，无显式偏好）",
@@ -335,28 +335,28 @@
       "pass": true,
       "detail": "revoke HTTP=200 生效偏好=0 条 → 下一条事件又触发询问",
       "attribution": "interaction",
-      "recorded_at": 1796002778.9573977,
+      "recorded_at": 1796354055.195139,
       "preferences_after_clear": [],
-      "inquiry": "inq-6768e3bd6c"
+      "inquiry": "inq-03c694d934"
     },
     {
       "case": "T8 说“这类都别问” → 该类原因静音，同类原因下一条事件被压掉",
       "pass": true,
       "detail": "scope=event_reason suppressed=reason_muted",
       "attribution": "interaction",
-      "recorded_at": 1796002779.0153577,
+      "recorded_at": 1796354055.2423964,
       "text": "这类都别问了",
       "preference": {
-        "pref_id": "pref-c67321808e",
+        "pref_id": "pref-0b22af23cc",
         "version": 4,
         "from_version": 3,
-        "expires_at": 1796089178.9748182,
-        "expires_at_text": "2026-12-01 09:39:38",
+        "expires_at": 1796440455.2077067,
+        "expires_at_text": "2026-12-05 11:14:15",
         "kind": "ignore",
         "scope": "event_reason",
         "scope_label": "该类原因",
         "action": "mute",
-        "hint": "；已记录偏好：该类原因静音（v3 → v4，至 2026-12-01 09:39:38）"
+        "hint": "；已记录偏好：该类原因静音（v3 → v4，至 2026-12-05 11:14:15）"
       }
     },
     {
@@ -364,14 +364,14 @@
       "pass": true,
       "detail": "词表 → 作用域映射确定；所有静音都有到期时间",
       "attribution": "rules",
-      "recorded_at": 1796002779.018368
+      "recorded_at": 1796354055.2454083
     },
     {
       "case": "T10 F5 恢复默认：撤销全部偏好 + 参数回到默认快照，提醒立刻恢复",
       "pass": true,
       "detail": "撤销 1 条偏好，配置 v4→v5；再说“恢复默认提醒”仍可用",
       "attribution": "interaction",
-      "recorded_at": 1796002779.0778203,
+      "recorded_at": 1796354055.3031943,
       "restore": {
         "from_version": 4,
         "message": "已恢复默认提醒：撤销 1 条偏好，配置版本 v4 → v5",
@@ -401,8 +401,8 @@
           "revoked": 0,
           "version": 6
         },
-        "processing_time_ms": 11.51,
-        "request_id": "391fdd57",
+        "processing_time_ms": 10.55,
+        "request_id": "bc6612d5",
         "run_location": "server",
         "status": "config_updated",
         "success": true
@@ -413,9 +413,9 @@
       "pass": true,
       "detail": "静音 blur 300s；human_feedbacks 仍为 0 条（保存反馈≠在线学习）",
       "attribution": "interaction",
-      "recorded_at": 1796002779.1720204,
+      "recorded_at": 1796354055.3959167,
       "preference": {
-        "pref_id": "pref-aa7aa2d1f5",
+        "pref_id": "pref-23fd32e3ca",
         "scope": "event_reason",
         "scope_label": "该类原因",
         "scope_key": "blur",
@@ -424,14 +424,14 @@
         "request_id": "w12-blur-13",
         "event_key": "25fd8a4ffef4d9a4",
         "session_id": null,
-        "inquiry_id": "inq-0e5555741e",
+        "inquiry_id": "inq-f861612771",
         "feedback": "correct",
         "feedback_label": "纠正（其实可用）",
         "channel": "ui",
-        "created_at": 1796002779.1337445,
-        "created_at_text": "2026-11-30 09:39:39",
-        "expires_at": 1796003079.1337445,
-        "expires_at_text": "2026-11-30 09:44:39",
+        "created_at": 1796354055.357703,
+        "created_at_text": "2026-12-04 11:14:15",
+        "expires_at": 1796354355.357703,
+        "expires_at_text": "2026-12-04 11:19:15",
         "remaining_s": 300,
         "config_version": 7,
         "note": "F2 纠正：该类原因误判，暂时静音"
@@ -442,12 +442,12 @@
       "pass": true,
       "detail": "稍后命中 60s → 到期后 check_gate=None",
       "attribution": "interaction",
-      "recorded_at": 1796002779.2850077,
+      "recorded_at": 1796354055.509364,
       "gate": {
         "code": "event_snoozed",
-        "pref_id": "pref-d2ac31150b",
+        "pref_id": "pref-85c670d264",
         "detail": "用户选择稍后再说，还没到时间",
-        "until": 1796002839.2188988,
+        "until": 1796354115.4395819,
         "remaining_s": 60,
         "scope": "event_key",
         "feedback": "snooze"
@@ -457,21 +457,21 @@
     {
       "case": "T13 F1 确认重拍：自动撤销该事件的“稍后再说”（没有则不写配置历史）",
       "pass": true,
-      "detail": "retake=165f5b0e 撤销 1 条稍后",
+      "detail": "retake=7b295519 撤销 1 条稍后",
       "attribution": "interaction",
-      "recorded_at": 1796002779.3765326,
-      "inquiry_id": "inq-d99293baea"
+      "recorded_at": 1796354055.5999925,
+      "inquiry_id": "inq-2b5bb9e214"
     },
     {
       "case": "T14 本轮结束自动恢复默认：新一轮进程不继承上轮静音，TTL 到期自动失效",
       "pass": true,
-      "detail": "新一轮=sess-fbc6fac7 → 失效；TTL 到期清除 1 条",
+      "detail": "新一轮=sess-b0a45be8 → 失效；TTL 到期清除 1 条",
       "attribution": "rules",
-      "recorded_at": 1796002779.4157708,
+      "recorded_at": 1796354055.638721,
       "new_round": {
-        "session_id": "sess-fbc6fac7",
-        "session_started_at": 1796002779.4033098,
-        "session_started_at_text": "2026-11-30 09:39:39",
+        "session_id": "sess-b0a45be8",
+        "session_started_at": 1796354055.6261601,
+        "session_started_at_text": "2026-12-04 11:14:15",
         "session_ttl_s": 900.0,
         "session_remaining_s": 900,
         "session_muted": false,
@@ -495,7 +495,7 @@
       "pass": true,
       "detail": "参数 snooze_s→60 → 偏好 60s；回退 v16→v17（历史 13→17 条，只增不减）",
       "attribution": "server",
-      "recorded_at": 1796002779.5013719,
+      "recorded_at": 1796354055.7262895,
       "rollback": {
         "from_version": 16,
         "message": "已回退到 v1，生成新版本 v17（历史保留）",
@@ -516,12 +516,12 @@
       "pass": true,
       "detail": "来源集合=['confirm', 'correct', 'default', 'ignore', 'params', 'restore_default', 'revoke', 'rollback', 'snooze']",
       "attribution": "server",
-      "recorded_at": 1796002779.5013719,
+      "recorded_at": 1796354055.7262895,
       "versions": [
         {
           "version": 17,
-          "created_at": 1796002779.4896102,
-          "created_at_text": "2026-11-30 09:39:39",
+          "created_at": 1796354055.7112508,
+          "created_at_text": "2026-12-04 11:14:15",
           "source": "rollback",
           "source_label": "配置回退",
           "from_version": 16,
@@ -536,8 +536,8 @@
         },
         {
           "version": 16,
-          "created_at": 1796002779.4399805,
-          "created_at_text": "2026-11-30 09:39:39",
+          "created_at": 1796354055.6630554,
+          "created_at_text": "2026-12-04 11:14:15",
           "source": "restore_default",
           "source_label": "恢复默认",
           "from_version": 15,
@@ -552,8 +552,8 @@
         },
         {
           "version": 15,
-          "created_at": 1796002779.4293907,
-          "created_at_text": "2026-11-30 09:39:39",
+          "created_at": 1796354055.650015,
+          "created_at_text": "2026-12-04 11:14:15",
           "source": "snooze",
           "source_label": "稍后（待会儿再问）",
           "from_version": 14,
@@ -565,7 +565,7 @@
           },
           "preferences": [
             {
-              "pref_id": "pref-d24ec719a1",
+              "pref_id": "pref-ed99a46d47",
               "scope": "event_key",
               "scope_key": "5c8e7453c6d0ccb9",
               "action": "snooze",
@@ -576,15 +576,15 @@
               "inquiry_id": null,
               "feedback": "snooze",
               "channel": "ui",
-              "expires_at": 1796002839.4293907
+              "expires_at": 1796354115.650015
             }
           ],
           "note": "这条事件稍后：5c8e7453c6d0ccb9"
         },
         {
           "version": 14,
-          "created_at": 1796002779.4157708,
-          "created_at_text": "2026-11-30 09:39:39",
+          "created_at": 1796354055.6397305,
+          "created_at_text": "2026-12-04 11:14:15",
           "source": "params",
           "source_label": "参数变更",
           "from_version": 13,
@@ -599,8 +599,8 @@
         },
         {
           "version": 13,
-          "created_at": 1796002779.3891516,
-          "created_at_text": "2026-11-30 09:39:39",
+          "created_at": 1796354055.612614,
+          "created_at_text": "2026-12-04 11:14:15",
           "source": "ignore",
           "source_label": "忽略（这次不用提醒）",
           "from_version": 12,
@@ -612,26 +612,26 @@
           },
           "preferences": [
             {
-              "pref_id": "pref-c3a1bd5d86",
+              "pref_id": "pref-45ea3441b3",
               "scope": "session",
-              "scope_key": "sess-ec56232b",
+              "scope_key": "sess-0cdac9ba",
               "action": "mute",
               "reason": null,
               "request_id": null,
               "event_key": null,
-              "session_id": "sess-ec56232b",
+              "session_id": "sess-0cdac9ba",
               "inquiry_id": null,
               "feedback": "ignore",
               "channel": "ui",
-              "expires_at": 1796003678.257521
+              "expires_at": 1796354954.4522185
             }
           ],
-          "note": "本轮静音：sess-ec56232b"
+          "note": "本轮静音：sess-0cdac9ba"
         },
         {
           "version": 12,
-          "created_at": 1796002779.3765326,
-          "created_at_text": "2026-11-30 09:39:39",
+          "created_at": 1796354055.5999925,
+          "created_at_text": "2026-12-04 11:14:15",
           "source": "restore_default",
           "source_label": "恢复默认",
           "from_version": 11,
@@ -646,8 +646,8 @@
         },
         {
           "version": 11,
-          "created_at": 1796002779.3620965,
-          "created_at_text": "2026-11-30 09:39:39",
+          "created_at": 1796354055.5857084,
+          "created_at_text": "2026-12-04 11:14:15",
           "source": "confirm",
           "source_label": "确认（采纳提醒）",
           "from_version": 10,
@@ -662,8 +662,8 @@
         },
         {
           "version": 10,
-          "created_at": 1796002779.331993,
-          "created_at_text": "2026-11-30 09:39:39",
+          "created_at": 1796354055.555118,
+          "created_at_text": "2026-12-04 11:14:15",
           "source": "snooze",
           "source_label": "稍后（待会儿再问）",
           "from_version": 9,
@@ -675,7 +675,7 @@
           },
           "preferences": [
             {
-              "pref_id": "pref-657398c5cd",
+              "pref_id": "pref-274de9d187",
               "scope": "event_key",
               "scope_key": "731263c246f128af",
               "action": "snooze",
@@ -686,15 +686,15 @@
               "inquiry_id": null,
               "feedback": "snooze",
               "channel": "ui",
-              "expires_at": 1796002839.331993
+              "expires_at": 1796354115.555118
             }
           ],
           "note": "这条事件稍后：731263c246f128af"
         },
         {
           "version": 9,
-          "created_at": 1796002779.2188988,
-          "created_at_text": "2026-11-30 09:39:39",
+          "created_at": 1796354055.4395819,
+          "created_at_text": "2026-12-04 11:14:15",
           "source": "snooze",
           "source_label": "稍后（待会儿再问）",
           "from_version": 8,
@@ -706,7 +706,7 @@
           },
           "preferences": [
             {
-              "pref_id": "pref-d2ac31150b",
+              "pref_id": "pref-85c670d264",
               "scope": "event_key",
               "scope_key": "a117238855614068",
               "action": "snooze",
@@ -717,15 +717,15 @@
               "inquiry_id": null,
               "feedback": "snooze",
               "channel": "ui",
-              "expires_at": 1796002839.2188988
+              "expires_at": 1796354115.4395819
             }
           ],
           "note": "这条事件稍后：a117238855614068"
         },
         {
           "version": 8,
-          "created_at": 1796002779.1720204,
-          "created_at_text": "2026-11-30 09:39:39",
+          "created_at": 1796354055.3959167,
+          "created_at_text": "2026-12-04 11:14:15",
           "source": "restore_default",
           "source_label": "恢复默认",
           "from_version": 7,
@@ -740,8 +740,8 @@
         },
         {
           "version": 7,
-          "created_at": 1796002779.1337445,
-          "created_at_text": "2026-11-30 09:39:39",
+          "created_at": 1796354055.357703,
+          "created_at_text": "2026-12-04 11:14:15",
           "source": "correct",
           "source_label": "纠正（其实可用）",
           "from_version": 6,
@@ -753,7 +753,7 @@
           },
           "preferences": [
             {
-              "pref_id": "pref-aa7aa2d1f5",
+              "pref_id": "pref-23fd32e3ca",
               "scope": "event_reason",
               "scope_key": "blur",
               "action": "mute",
@@ -761,18 +761,18 @@
               "request_id": "w12-blur-13",
               "event_key": "25fd8a4ffef4d9a4",
               "session_id": null,
-              "inquiry_id": "inq-0e5555741e",
+              "inquiry_id": "inq-f861612771",
               "feedback": "correct",
               "channel": "ui",
-              "expires_at": 1796003079.1337445
+              "expires_at": 1796354355.357703
             }
           ],
           "note": "该类原因静音：blur"
         },
         {
           "version": 6,
-          "created_at": 1796002779.0663116,
-          "created_at_text": "2026-11-30 09:39:39",
+          "created_at": 1796354055.292647,
+          "created_at_text": "2026-12-04 11:14:15",
           "source": "restore_default",
           "source_label": "恢复默认",
           "from_version": 5,
@@ -792,21 +792,21 @@
       "pass": true,
       "detail": "scope=400 key=400 param=400 rollback=404/400",
       "attribution": "server",
-      "recorded_at": 1796002779.5033848
+      "recorded_at": 1796354055.7288053
     },
     {
       "case": "T18 偏好/配置读写不改原始观测与人工纠错表",
       "pass": true,
       "detail": "counts={'imu_data': 0, 'image_records': 19, 'inference_results': 0, 'human_feedbacks': 0}",
       "attribution": "server",
-      "recorded_at": 1796002779.5721314
+      "recorded_at": 1796354055.7970548
     },
     {
       "case": "T19 R10 偏好一致：本轮静音压掉“拍一张”追问并如实说明，恢复默认后追问回来",
       "pass": true,
       "detail": "默认=capture → 静音=None → 恢复=capture（配置 v24）",
       "attribution": "interaction",
-      "recorded_at": 1796002779.6395009,
+      "recorded_at": 1796354055.8691397,
       "default_followup": {
         "ask": "要现在拍一张画面确认吗？",
         "why": "画面是快照，且当前证据已不足或可能变化；补一张新图能改变回答。",
@@ -840,7 +840,7 @@
       "pass": true,
       "detail": "本轮静音生效时：motion 追问仍为 collect，location 追问仍为 clarify",
       "attribution": "rules",
-      "recorded_at": 1796002779.6857212,
+      "recorded_at": 1796354055.9183545,
       "muted_preference": {
         "blocked": false
       },

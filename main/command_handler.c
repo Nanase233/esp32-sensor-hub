@@ -26,6 +26,7 @@
 #include "image_capture.h"
 #include "inquiry_handler.h"
 #include "sampling_state.h"
+#include "offline_buffer.h"
 #include "esp_log.h"
 #include "cJSON.h"
 #include "freertos/FreeRTOS.h"
@@ -64,14 +65,25 @@ static esp_err_t poll_pending_command(pending_cmd_t *cmd)
 
     /* 第 10 周：复用心跳上报 IMU 尝试状态，不新增 HTTP 请求。
      * 参数只使用短代码，服务端按白名单解析。
-     * 第 13 周：追加 &cap= 自报设备能力指纹。 */
-    char url[224];
+     * 第 13 周：追加 &cap= 自报设备能力指纹。
+     * 第 14 周：追加本地缓存四元组 pend/bufcap/drop/oldest，
+     *           让服务端能区分"本地已保存"与"远端已收到"；
+     *           追加 boot/up，服务端据此判断是否重启（RAM 缓存会随之丢失）。 */
+    char url[320];
     snprintf(url, sizeof(url),
-             "%s/api/collect/pending?device_id=esp32-s3-eye&imu=%s&err=%s&fails=%lu&cap=" DEVICE_CAPS,
+             "%s/api/collect/pending?device_id=esp32-s3-eye&imu=%s&err=%s&fails=%lu"
+             "&cap=" DEVICE_CAPS
+             "&pend=%lu&bufcap=%lu&drop=%lu&oldest=%lu&boot=%s&up=%lu",
              SERVER_BASE_URL,
              sampling_state_imu_attempt_code(),
              sampling_state_imu_error_code(),
-             (unsigned long)sampling_state_imu_fail_count());
+             (unsigned long)sampling_state_imu_fail_count(),
+             (unsigned long)offline_buffer_pending(),
+             (unsigned long)offline_buffer_capacity(),
+             (unsigned long)offline_buffer_dropped(),
+             (unsigned long)offline_buffer_oldest_observed_ms(),
+             sampling_state_boot_id(),
+             (unsigned long)(esp_timer_get_time() / 1000));
 
     char resp_buf[HTTP_RESP_BUF_SIZE];
     int read_len = http_util_get_text(url, resp_buf, sizeof(resp_buf));

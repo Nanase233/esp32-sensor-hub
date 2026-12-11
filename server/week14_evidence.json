@@ -1,0 +1,322 @@
+{
+  "week": 14,
+  "topic": "offline-buffer-and-delivery-state",
+  "totals": {
+    "pass": 20,
+    "fail": 0
+  },
+  "cases": [
+    {
+      "case": "T1 ensure_schema 幂等且第 14 周列/表齐备",
+      "pass": true,
+      "detail": "imu_data+['from_cache', 'gap_id', 'queued_ms'] device_status+6 列",
+      "attribution": "server",
+      "recorded_at": 1796349744.8889697
+    },
+    {
+      "case": "T2 旧固件无缓存参数 → cache.state=unknown，不臆断本地已保存",
+      "pass": true,
+      "detail": "state=unknown pending=None label=设备未上报",
+      "attribution": "server",
+      "recorded_at": 1796349744.9054987,
+      "cache": {
+        "capacity": null,
+        "dropped": null,
+        "label": "设备未上报",
+        "oldest_observed_uptime_ms": null,
+        "pending": null,
+        "reported_at": null,
+        "stale": false,
+        "state": "unknown"
+      }
+    },
+    {
+      "case": "T3 实时上报不带 from_cache → 落库 from_cache=0、queued_ms 为空",
+      "pass": true,
+      "detail": "from_cache=0 queued_ms=None",
+      "attribution": "device+server",
+      "recorded_at": 1796349744.9170177
+    },
+    {
+      "case": "T4 from_cache=true → 落库标记 1，queued_ms=send-observed（设备内排队 30s）",
+      "pass": true,
+      "detail": "queued_ms=30000",
+      "attribution": "device+server",
+      "recorded_at": 1796349744.9295492
+    },
+    {
+      "case": "T5 补传保留原始观测时间（观测差=设备单调时钟差，不被到达时间顶掉）",
+      "pass": true,
+      "detail": "observed_at 差=99.987s（应为 100s）",
+      "attribution": "server",
+      "recorded_at": 1796349744.9531176,
+      "live_observed": 1796349744.8795493,
+      "late_observed": 1796349644.892589
+    },
+    {
+      "case": "T6 /api/imu/latest 暴露 from_cache；观测最新的补传行仍标为补传",
+      "pass": true,
+      "detail": "from_cache=1 queued_ms=50 delivery_state=remote_received_late is_current=False",
+      "attribution": "server",
+      "recorded_at": 1796349744.9653857,
+      "latest": {
+        "age_basis": "device_transit",
+        "age_ms": 60,
+        "ax": 0.02,
+        "ay": 0.01,
+        "az": 1.0,
+        "created_at": "2026-12-04 02:02:24",
+        "derived": {
+          "attitude": true,
+          "gyro": true,
+          "yaw": true
+        },
+        "derived_note": "gx/gy/gz、pitch/roll/yaw 由加速度变化估算，仅用于展示，不是传感器观测；yaw 无磁力计会漂移。",
+        "freshness": "ok",
+        "from_cache": 1,
+        "gx": 0.016253522406057097,
+        "gy": 0.04098597477803557,
+        "gz": -0.0040136286501949725,
+        "is_stale": false,
+        "observed_at": 1796349744.9041073,
+        "pitch": 1.1457055695987013,
+        "queued_ms": 50,
+        "received_at": 1796349744.9541073,
+        "roll": 0.5728241519427564,
+        "timestamp": 1796349744953.0,
+        "yaw": -0.0020068143250853154
+      },
+      "latest_view": {
+        "age_ms": 60,
+        "delivery_label": "远端已收到（补传）",
+        "delivery_state": "remote_received_late",
+        "from_cache": true,
+        "id": 5,
+        "is_current": false,
+        "observed_at": 1796349744.9041073,
+        "queued_ms": 50,
+        "received_at": 1796349744.9541073
+      }
+    },
+    {
+      "case": "T7 /api/imu/history 每条都带 from_cache/queued_ms，可筛出补传",
+      "pass": true,
+      "detail": "共 5 条，其中补传 3 条",
+      "attribution": "server",
+      "recorded_at": 1796349744.9653857,
+      "history_counts": {
+        "total": 5,
+        "from_cache": 3
+      }
+    },
+    {
+      "case": "T8 断网 30s 重连自动开账：reason=link_down，expected≈秒数×2",
+      "pass": true,
+      "detail": "expected=60 pending_at_reconnect=20",
+      "attribution": "server",
+      "recorded_at": 1796349745.0149944,
+      "gap": {
+        "id": 1,
+        "device_id": "esp32-s3-eye",
+        "started_at": 1796349714.9909427,
+        "detected_at": 1796349745.0009632,
+        "closed_at": null,
+        "status": "recovering",
+        "reason": "link_down",
+        "expected_count": 60,
+        "pending_at_reconnect": 20,
+        "dropped_delta": 0,
+        "replayed_count": 0,
+        "still_missing": null,
+        "boot_id_before": "5e6f7a8b",
+        "boot_id_after": "5e6f7a8b",
+        "note": "链路中断；设备侧缓存的条数将在恢复后补传，溢出丢弃部分不可恢复。"
+      }
+    },
+    {
+      "case": "T9 中断区间在写库前量出：中断时长贴近注入的 30s",
+      "pass": true,
+      "detail": "detected-started=30.01s（注入 30s；若 last_seen 先被本次心跳刷掉就会≈0s）",
+      "attribution": "server",
+      "recorded_at": 1796349745.0149944,
+      "gap_seconds": 30.01
+    },
+    {
+      "case": "T10 每条补传落库都计入 replayed_count；只补回一部分不得判 closed",
+      "pass": true,
+      "detail": "replayed=20 / expected=60 status=partial still_missing=40",
+      "attribution": "device+server",
+      "recorded_at": 1796349745.2554395,
+      "partial_gap": {
+        "id": 1,
+        "device_id": "esp32-s3-eye",
+        "started_at": 1796349714.9909427,
+        "detected_at": 1796349745.0009632,
+        "closed_at": 1796349745.2449214,
+        "status": "partial",
+        "reason": "link_down",
+        "expected_count": 60,
+        "pending_at_reconnect": 20,
+        "dropped_delta": 0,
+        "replayed_count": 20,
+        "still_missing": 40,
+        "boot_id_before": "5e6f7a8b",
+        "boot_id_after": "5e6f7a8b",
+        "note": "链路中断；设备侧缓存的条数将在恢复后补传，溢出丢弃部分不可恢复。"
+      }
+    },
+    {
+      "case": "T11 队列排空且补回达标 → 缺口结算 closed，still_missing=0",
+      "pass": true,
+      "detail": "expected=22 replayed=22 status=closed still_missing=0",
+      "attribution": "server",
+      "recorded_at": 1796349745.5507429,
+      "closed_gap": {
+        "id": 2,
+        "device_id": "esp32-s3-eye",
+        "started_at": 1796349734.274474,
+        "detected_at": 1796349745.2819986,
+        "closed_at": 1796349745.537582,
+        "status": "closed",
+        "reason": "link_down",
+        "expected_count": 22,
+        "pending_at_reconnect": 22,
+        "dropped_delta": 0,
+        "replayed_count": 22,
+        "still_missing": 0,
+        "boot_id_before": "5e6f7a8b",
+        "boot_id_after": "5e6f7a8b",
+        "note": "链路中断；设备侧缓存的条数将在恢复后补传，溢出丢弃部分不可恢复。"
+      }
+    },
+    {
+      "case": "T12 队满丢弃计入 dropped_delta，结算 partial 且 still_missing>0",
+      "pass": true,
+      "detail": "expected=120 dropped=10 replayed=100 still_missing=20",
+      "attribution": "server",
+      "recorded_at": 1796349746.7229185,
+      "overflow_gap": {
+        "id": 3,
+        "device_id": "esp32-s3-eye",
+        "started_at": 1796349685.5723488,
+        "detected_at": 1796349745.5848625,
+        "closed_at": 1796349746.710864,
+        "status": "partial",
+        "reason": "link_down",
+        "expected_count": 120,
+        "pending_at_reconnect": 256,
+        "dropped_delta": 10,
+        "replayed_count": 100,
+        "still_missing": 20,
+        "boot_id_before": "5e6f7a8b",
+        "boot_id_after": "5e6f7a8b",
+        "note": "链路中断；设备侧缓存的条数将在恢复后补传，溢出丢弃部分不可恢复。"
+      }
+    },
+    {
+      "case": "T13 重连后队列为空且零补传 → 结算 lost，缺失量等于估算值",
+      "pass": true,
+      "detail": "status=lost expected=40 still_missing=40",
+      "attribution": "server",
+      "recorded_at": 1796349746.7655122
+    },
+    {
+      "case": "T14 boot_id 变化判为重启：reason=reboot、status=lost、明确不承诺补传",
+      "pass": true,
+      "detail": "reason=reboot status=lost boot a1b2c3d4->deadbeef",
+      "attribution": "server",
+      "recorded_at": 1796349746.8121777,
+      "reboot_gap": {
+        "id": 5,
+        "device_id": "esp32-s3-eye",
+        "started_at": 1796349721.7895935,
+        "detected_at": 1796349746.7996273,
+        "closed_at": 1796349746.7996273,
+        "status": "lost",
+        "reason": "reboot",
+        "expected_count": 50,
+        "pending_at_reconnect": 5,
+        "dropped_delta": 0,
+        "replayed_count": 0,
+        "still_missing": 50,
+        "boot_id_before": "a1b2c3d4",
+        "boot_id_after": "deadbeef",
+        "note": "设备重启（boot_id 变化）：RAM 缓存不持久化，重启前待发送的观测确认丢失，不做补传承诺。"
+      }
+    },
+    {
+      "case": "T15 上一段未补齐的 recovering 被新中断收尾为 partial，不会永远挂着",
+      "pass": true,
+      "detail": "旧段 status=partial still_missing=30，新段已开账",
+      "attribution": "server",
+      "recorded_at": 1796349746.8749497
+    },
+    {
+      "case": "T16 /api/delivery 返回完整双重状态报告",
+      "pass": true,
+      "detail": "缺失字段=无，overall=local_saved",
+      "attribution": "server",
+      "recorded_at": 1796349746.8764477,
+      "overall": {
+        "label": "本地已保存 · 远端待接收",
+        "state": "local_saved"
+      },
+      "policy": {
+        "buffer_media": "设备侧为 RAM 环形缓冲，掉电/重启不保留（已在缺口账目中如实标注）。",
+        "control_command": "有效期 60 秒；过期命令在服务端判过期，设备恢复后不补执行。",
+        "dual_link": "本项目无 4G 模组，双链路切换未验证；断网/恢复用受控事件注入覆盖。",
+        "raw_observation": "允许延迟补传；观测时间以设备单调时钟为准，补传不改写。"
+      }
+    },
+    {
+      "case": "T17 存在缺失时 loss.silent=false，缺失量与丢弃量分别列明",
+      "pass": true,
+      "detail": "dropped_reported=0 gap_missing_recorded=30 silent=False",
+      "attribution": "server",
+      "recorded_at": 1796349746.8764477,
+      "loss": {
+        "dropped_reported": 0,
+        "gap_missing_recorded": 30,
+        "note": "缓存溢出与重启丢失都会在这里累计；只要不是 0，页面必须显式提示，不能静默隐藏。",
+        "silent": false
+      }
+    },
+    {
+      "case": "T18 超有效期的控制命令就地 timeout + 留痕，设备恢复后不补执行",
+      "pass": true,
+      "detail": "status=timeout error_msg=命令过期：超过 60 秒有效期，未下发，设备恢复后不补执行",
+      "attribution": "server",
+      "recorded_at": 1796349746.9115684,
+      "command_ttl": 60
+    },
+    {
+      "case": "T19 旧观测仍可补传且不改观测时间；同龄控制命令判过期（保留策略不同）",
+      "pass": true,
+      "detail": "补传观测滞留 180.0s 仍落库；同龄命令 expired=True（ttl_expired），gap.replayed_count=1",
+      "attribution": "device+server",
+      "recorded_at": 1796349747.01552,
+      "observed_stale_s": 180.0,
+      "command_expiry": {
+        "expired": true,
+        "reason": "ttl_expired",
+        "age_s": 180.0,
+        "ttl_s": 60,
+        "remaining_s": 0,
+        "message": "命令已创建 180 秒，超过 60 秒有效期；过期控制命令不补执行。"
+      },
+      "policy_diff": {
+        "buffer_media": "设备侧为 RAM 环形缓冲，掉电/重启不保留（已在缺口账目中如实标注）。",
+        "control_command": "有效期 60 秒；过期命令在服务端判过期，设备恢复后不补执行。",
+        "dual_link": "本项目无 4G 模组，双链路切换未验证；断网/恢复用受控事件注入覆盖。",
+        "raw_observation": "允许延迟补传；观测时间以设备单调时钟为准，补传不改写。"
+      }
+    },
+    {
+      "case": "T20 /api/delivery 与 /api/sources 纯读，反复刷新不改动任何账目",
+      "pass": true,
+      "detail": "缺口账本 1 段不变，imu_data 1 行不变",
+      "attribution": "server",
+      "recorded_at": 1796349747.0873437
+    }
+  ]
+}

@@ -1427,6 +1427,91 @@
         }
         .cap-record .ts { color: #64748b; min-width: 70px; }
         .cap-record .cn { color: #93c5fd; font-weight: 600; min-width: 80px; }
+
+        /* ===== 第 14 周：送达状态（本地已保存 / 远端已接收 双重口径） ===== */
+        /* 顶栏第二个徽标：页面与服务端的连接，和设备观测的送达，是两件事 */
+        .status.d-local { background: #78350f; color: #fcd34d; }
+        .status.d-received { background: #064e3b; color: #6ee7b7; }
+        .status.d-recovering { background: #1e3a8a; color: #bfdbfe; }
+        .status.d-lost { background: #7f1d1d; color: #fca5a5; }
+
+        .delivery-section { grid-column: 1 / -1; }
+
+        .delivery-head {
+            display: flex; align-items: baseline; gap: 12px;
+            flex-wrap: wrap; margin-bottom: 12px;
+        }
+
+        .delivery-sub { color: #64748b; font-size: 0.78em; }
+
+        .delivery-grid {
+            display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        @media (max-width: 1100px) {
+            .delivery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+        @media (max-width: 640px) {
+            .delivery-grid { grid-template-columns: 1fr; }
+        }
+
+        .delivery-card {
+            background: #0f172a; border: 1px solid #334155;
+            border-radius: 10px; padding: 14px; min-width: 0;
+        }
+
+        .delivery-card.lost { border-color: #991b1b; background: #1c1214; }
+        .delivery-card.pending-data { border-color: #92400e; }
+        .delivery-card.received { border-color: #065f46; }
+
+        .delivery-card-title {
+            font-size: 0.78em; font-weight: 700; color: #94a3b8;
+            text-transform: uppercase; letter-spacing: 0.04em;
+            display: flex; justify-content: space-between; gap: 8px;
+        }
+
+        .delivery-big {
+            font-size: 1.5em; font-weight: 700; color: #f1f5f9;
+            margin-top: 8px; word-break: break-all;
+        }
+
+        .delivery-big.warn { color: #fcd34d; }
+        .delivery-big.bad { color: #fca5a5; }
+        .delivery-big.good { color: #6ee7b7; }
+
+        .delivery-note { color: #64748b; font-size: 0.75em; margin-top: 6px; line-height: 1.5; }
+
+        .cache-bar {
+            height: 8px; border-radius: 4px; background: #1e293b;
+            overflow: hidden; margin-top: 10px;
+        }
+
+        .cache-bar-fill { height: 100%; background: #f59e0b; width: 0%; }
+        .cache-bar-fill.full { background: #ef4444; }
+
+        .gap-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.8em; }
+        .gap-table th {
+            text-align: left; color: #64748b; font-weight: 600;
+            padding: 6px 8px; border-bottom: 1px solid #334155; white-space: nowrap;
+        }
+        .gap-table td {
+            padding: 6px 8px; border-bottom: 1px dashed #1e293b;
+            color: #cbd5e1; vertical-align: top;
+        }
+        .gap-missing { color: #fca5a5; font-weight: 700; }
+
+        .policy-list { margin-top: 10px; font-size: 0.78em; color: #94a3b8; }
+        .policy-list div { padding: 4px 0; border-bottom: 1px dashed #1e293b; }
+        .policy-list b { color: #cbd5e1; }
+
+        /* 六轴卡片里的补传提示：恢复后旧数据不能冒充实时 */
+        .replay-flag {
+            display: none; margin-top: 8px; padding: 8px 10px;
+            border-radius: 8px; background: #78350f; color: #fcd34d;
+            font-size: 0.8em; font-weight: 600;
+        }
     </style>
 </head>
 <body>
@@ -1434,7 +1519,12 @@
     <div class="topbar">
         <div class="topbar-title">ESP32-S3 IMU 实时监控</div>
         <div class="topbar-right">
-            <span id="status" class="status disconnected"><span class="status-dot"></span>未连接</span>
+            <!-- 第 14 周：两个独立维度。
+                 #status      = 页面 ↔ 服务端 是否连通（服务端在不在）
+                 #delivery-status = 设备观测是否已落库（远端收没收到）
+                 前者在线不代表后者已收到，所以必须分开显示。 -->
+            <span id="status" class="status disconnected"><span class="status-dot"></span>页面未连通</span>
+            <span id="delivery-status" class="status disconnected"><span class="status-dot"></span>送达状态未知</span>
         </div>
     </div>
 
@@ -1454,6 +1544,23 @@
                 <div class="empty-text">正在读取来源状态...</div>
             </div>
             <div class="source-comparisons" id="source-comparisons"></div>
+        </section>
+
+        <!-- 第 14 周：送达状态。本地已保存 ≠ 远端已收到，两个口径同时说清楚 -->
+        <section class="delivery-section card" id="delivery">
+            <div class="delivery-head">
+                <div class="card-title" style="margin-bottom:0;">
+                    <span class="icon">📦</span> 送达状态与断网补传
+                </div>
+                <div class="delivery-sub">
+                    设备上报的本地缓存 + 服务端缺口账；"远端已收到"只认可 2xx 落库，缓存溢出与丢失一律显式列出。
+                </div>
+            </div>
+            <div class="delivery-grid" id="delivery-grid">
+                <div class="empty-text">正在读取送达状态...</div>
+            </div>
+            <div id="delivery-gaps"></div>
+            <div class="policy-list" id="delivery-policy"></div>
         </section>
 
         <!-- 第 11 周：根据多源证据回答 + 追问（事实 / 待确认 / 三层对照） -->
@@ -1582,6 +1689,8 @@
                     </div>
                 </div>
                 <div class="update-time">更新: <span id="update-time">--</span></div>
+                <!-- 第 14 周：最新一条若是补传数据，必须在此声明，不能当实时值展示 -->
+                <div class="replay-flag" id="replay-flag"></div>
             </div>
 
             <!-- 图表 -->
@@ -1931,7 +2040,8 @@
             }
             if (src.source === 'link') {
                 const fails = raw.imu_fail_count === null || raw.imu_fail_count === undefined ? '--' : raw.imu_fail_count;
-                return `<div class="source-raw">boot ${esc(raw.boot_id || '--')} · IMU 累计失败 ${esc(fails)} 次</div>`;
+                return `<div class="source-raw">boot ${esc(raw.boot_id || '--')} · IMU 累计失败 ${esc(fails)} 次</div>` +
+                    `<div class="source-raw">本地缓存账见下方“送达状态与断网补传”</div>`;
             }
             return '';
         }
@@ -2014,7 +2124,7 @@
 
         async function updateSources() {
             try {
-                const response = await fetch('/api/sources');
+                const response = await fetch('api/sources');
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 const data = await response.json();
                 serverOffsetMs = (Number(data.server_time) * 1000) - Date.now();
@@ -2024,6 +2134,189 @@
                 renderSources();
             } catch (error) {
                 console.error('获取来源状态失败:', error);
+            }
+        }
+
+        // ===== 第 14 周：送达状态与断网补传 =====
+        // 口径约定（和服务端 delivery_state.py 保持一致）：
+        //   本地已保存  = 设备自报的缓存计数，只证明数据在设备 RAM 里
+        //   远端已收到  = 服务端拿到 2xx 并成功落库，二者不能互相顶替
+        //   丢失        = 缓存溢出丢最旧 + 缺口账里仍未补回的部分，非 0 必须显式告警
+        let deliveryReport = null;
+
+        function numOr(v, fallback) {
+            return (v === null || v === undefined) ? fallback : esc(v);
+        }
+
+        // 顶栏第二个徽标：链路在线与送达是两件事，丢失时优先级最高
+        function renderDeliveryBadge(rep) {
+            const el = document.getElementById('delivery-status');
+            if (!el) return;
+            if (!rep) {
+                el.innerHTML = '<span class="status-dot"></span>送达状态未知';
+                el.className = 'status disconnected';
+                return;
+            }
+            const loss = rep.loss || {};
+            const lost = (loss.dropped_reported || 0) + (loss.gap_missing_recorded || 0);
+            const state = (rep.overall || {}).state;
+            if (lost > 0) {
+                el.innerHTML = '<span class="status-dot"></span>有数据未送达 · 已丢失 ' + esc(lost) + ' 条';
+                el.className = 'status d-lost';
+                return;
+            }
+            const cls = {
+                local_saved: 'status d-local',
+                recovering: 'status d-recovering',
+                remote_received: 'status d-received',
+            }[state] || 'status disconnected';
+            el.innerHTML = '<span class="status-dot"></span>' +
+                esc((rep.overall || {}).label || '送达状态未知');
+            el.className = cls;
+        }
+
+        function deliveryLinkCard(rep) {
+            const link = rep.link || {};
+            const online = !!link.online;
+            return `<div class="delivery-card ${online ? 'received' : 'lost'}">
+                <div class="delivery-card-title"><span>设备链路</span>
+                    <span>${online ? '在线' : '离线'}</span></div>
+                <div class="delivery-big ${online ? 'good' : 'bad'}">${
+                    online ? '心跳 ' + fmtAgeMs(link.age_ms) + '前' : '心跳超时'}</div>
+                <div class="delivery-note">${esc(link.note || '')}<br>
+                    判定阈值 ${numOr((rep.ttl || {}).link_ms, '--')} ms；
+                    命令有效期 ${numOr((rep.ttl || {}).command_ttl_s, '--')} 秒。</div>
+            </div>`;
+        }
+
+        function deliveryCacheCard(rep) {
+            const cache = rep.cache || {};
+            if (cache.pending === null || cache.pending === undefined) {
+                return `<div class="delivery-card">
+                    <div class="delivery-card-title"><span>本地缓存</span><span>未知</span></div>
+                    <div class="delivery-big">--</div>
+                    <div class="delivery-note">设备未上报缓存计数（旧固件），
+                        服务端不据此断言"本地已保存"。</div>
+                </div>`;
+            }
+            const cap = Number(cache.capacity) || 0;
+            const pend = Number(cache.pending) || 0;
+            const pct = cap > 0 ? Math.min(100, Math.round(pend / cap * 100)) : 0;
+            const dropped = Number(cache.dropped) || 0;
+            const cls = dropped > 0 ? 'lost' : (pend > 0 ? 'pending-data' : 'received');
+            return `<div class="delivery-card ${cls}">
+                <div class="delivery-card-title"><span>本地缓存</span>
+                    <span>${esc(cache.label || cache.state)}</span></div>
+                <div class="delivery-big ${dropped > 0 ? 'bad' : (pend > 0 ? 'warn' : 'good')}">
+                    ${esc(pend)} / ${esc(cap)} 条待发送</div>
+                <div class="cache-bar">
+                    <div class="cache-bar-fill ${pct >= 100 ? 'full' : ''}" style="width:${pct}%"></div>
+                </div>
+                <div class="delivery-note">远端未收到 ${esc(pend)} 条；累计丢弃
+                    <b class="${dropped > 0 ? 'gap-missing' : ''}">${esc(dropped)}</b> 条。
+                    ${cache.stale ? '上报已过期，数字不代表当前状态。' : ''}</div>
+            </div>`;
+        }
+
+        function deliveryLatestCard(rep) {
+            const latest = rep.latest;
+            if (!latest) {
+                return `<div class="delivery-card">
+                    <div class="delivery-card-title"><span>最新落库观测</span><span>缺失</span></div>
+                    <div class="delivery-big">--</div>
+                    <div class="delivery-note">服务端还没有任何已落库的观测。</div>
+                </div>`;
+            }
+            const cached = !!latest.from_cache;
+            return `<div class="delivery-card ${cached ? 'pending-data' : 'received'}">
+                <div class="delivery-card-title"><span>最新落库观测</span>
+                    <span>${esc(latest.delivery_label)}</span></div>
+                <div class="delivery-big ${cached ? 'warn' : 'good'}">${
+                    cached ? '补传数据' : '实时数据'}</div>
+                <div class="delivery-note">观测 ${esc(fmtClock(latest.observed_at))} ·
+                    接收 ${esc(fmtClock(latest.received_at))}<br>
+                    滞留 ${fmtAgeMs(latest.queued_ms)} · 数据年龄 ${fmtAgeMs(latest.age_ms)}<br>
+                    ${latest.is_current ? '可作为当前状态。' : '不可作为当前状态（旧观测，不得冒充实时）。'}</div>
+            </div>`;
+        }
+
+        function deliveryLossCard(rep) {
+            const loss = rep.loss || {};
+            const rec = rep.recovered || {};
+            const lost = (loss.dropped_reported || 0) + (loss.gap_missing_recorded || 0);
+            return `<div class="delivery-card ${loss.silent ? 'received' : 'lost'}">
+                <div class="delivery-card-title"><span>补传与丢失</span>
+                    <span>${loss.silent ? '无丢失记录' : '存在丢失'}</span></div>
+                <div class="delivery-big ${loss.silent ? 'good' : 'bad'}">
+                    已补传 ${esc(rec.count || 0)} 条</div>
+                <div class="delivery-note">最长滞留 ${fmtAgeMs(rec.max_queued_ms)} ·
+                    平均 ${fmtAgeMs(rec.avg_queued_ms)}<br>
+                    缓存溢出丢弃 ${esc(loss.dropped_reported || 0)} 条 ·
+                    缺口仍缺 ${esc(loss.gap_missing_recorded || 0)} 条<br>
+                    ${esc(rec.note || '')}</div>
+            </div>`;
+        }
+
+        function renderDelivery(rep) {
+            const grid = document.getElementById('delivery-grid');
+            if (!rep) {
+                grid.innerHTML = '<div class="empty-text">无法读取送达状态：服务端未响应。</div>';
+                document.getElementById('delivery-gaps').innerHTML = '';
+                document.getElementById('delivery-policy').innerHTML = '';
+                return;
+            }
+            grid.innerHTML = [
+                deliveryLinkCard(rep),
+                deliveryCacheCard(rep),
+                deliveryLatestCard(rep),
+                deliveryLossCard(rep),
+            ].join('');
+
+            const gaps = rep.gaps || [];
+            const box = document.getElementById('delivery-gaps');
+            if (!gaps.length) {
+                box.innerHTML = '<div class="empty-text">尚无断网缺口记录。</div>';
+            } else {
+                const rows = gaps.map(g => `<tr>
+                    <td>${esc(g.status_label)}</td>
+                    <td>${esc(g.gap_seconds)} 秒</td>
+                    <td>${numOr(g.expected_count, '--')}</td>
+                    <td>${numOr(g.pending_at_reconnect, '--')}</td>
+                    <td>${numOr(g.replayed_count, '--')}</td>
+                    <td class="${(g.still_missing || 0) > 0 ? 'gap-missing' : ''}">${numOr(g.still_missing, '--')}</td>
+                    <td>${numOr(g.dropped_delta, '--')}</td>
+                    <td>${esc(g.boot_id_before || '--')} → ${esc(g.boot_id_after || '--')}</td>
+                    <td>${esc(g.note || '')}</td>
+                </tr>`).join('');
+                box.innerHTML = `<table class="gap-table">
+                    <thead><tr>
+                        <th>状态</th><th>缺口时长</th><th>预期条数</th><th>恢复时待发送</th>
+                        <th>已补传</th><th>仍缺失</th><th>溢出丢弃</th><th>boot</th><th>说明</th>
+                    </tr></thead><tbody>${rows}</tbody></table>`;
+            }
+
+            const policy = rep.policy || {};
+            document.getElementById('delivery-policy').innerHTML = [
+                ['原始观测', policy.raw_observation],
+                ['控制命令', policy.control_command],
+                ['缓存介质', policy.buffer_media],
+                ['双链路', policy.dual_link],
+            ].filter(item => item[1]).map(item =>
+                `<div><b>${esc(item[0])}</b>：${esc(item[1])}</div>`).join('');
+        }
+
+        async function refreshDelivery() {
+            try {
+                const response = await fetch('api/delivery');
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                deliveryReport = await response.json();
+                renderDelivery(deliveryReport);
+                renderDeliveryBadge(deliveryReport);
+            } catch (error) {
+                console.error('获取送达状态失败:', error);
+                deliveryReport = null;
+                renderDelivery(null);
+                renderDeliveryBadge(null);
             }
         }
 
@@ -2053,7 +2346,7 @@
             const box = document.getElementById('context-answer');
             box.innerHTML = '<div class="empty-text">正在根据现有证据解释...</div>';
             try {
-                const resp = await fetch('/api/context', {
+                const resp = await fetch('api/context', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({question: question})
@@ -2181,7 +2474,7 @@
         // 更新实时数据（六轴 + 姿态）
         async function updateData() {
             try {
-                const response = await fetch('/api/imu/latest');
+                const response = await fetch('api/imu/latest');
                 if (response.ok) {
                     const data = await response.json();
                     // 更新六轴数值
@@ -2211,25 +2504,41 @@
                         : (data.created_at || '--');
                     document.getElementById('update-time').textContent =
                         `${observedLabel}（观测） / ${receivedLabel}（接收）`;
-                    document.getElementById('status').innerHTML = '<span class="status-dot"></span>服务在线';
+                    // 第 14 周：这里只说"页面连上了服务端"，不说"数据已送达"；
+                    // 送达与否由 #delivery-status 独立表达，避免两个口径混成一个。
+                    document.getElementById('status').innerHTML = '<span class="status-dot"></span>页面已连通';
                     document.getElementById('status').className = 'status connected';
+
+                    // 第 14 周：最新一条是补传数据时显式声明，且不并入实时曲线，
+                    // 否则恢复后几十秒前的旧值会被当成"当前状态"。
+                    const flag = document.getElementById('replay-flag');
+                    if (data.from_cache) {
+                        flag.style.display = 'block';
+                        flag.textContent = '最新一条来自本地缓存补传（滞留 ' +
+                            fmtAgeMs(data.queued_ms) + '）；观测时间为原始时刻，未并入实时曲线。';
+                    } else {
+                        flag.style.display = 'none';
+                        flag.textContent = '';
+                    }
 
                     const timeLabel = data.observed_at
                         ? new Date(data.observed_at * 1000).toLocaleTimeString('zh-CN', {hour12: false})
                         : (data.timestamp ? `T+${(Number(data.timestamp) / 1000000).toFixed(1)}s` : '--');
-                    chart.data.labels.push(timeLabel);
-                    chart.data.datasets[0].data.push(data.ax);
-                    chart.data.datasets[1].data.push(data.ay);
-                    chart.data.datasets[2].data.push(data.az);
-                    chart.data.datasets[3].data.push(data.gx || 0);
-                    chart.data.datasets[4].data.push(data.gy || 0);
-                    chart.data.datasets[5].data.push(data.gz || 0);
+                    if (!data.from_cache) {
+                        chart.data.labels.push(timeLabel);
+                        chart.data.datasets[0].data.push(data.ax);
+                        chart.data.datasets[1].data.push(data.ay);
+                        chart.data.datasets[2].data.push(data.az);
+                        chart.data.datasets[3].data.push(data.gx || 0);
+                        chart.data.datasets[4].data.push(data.gy || 0);
+                        chart.data.datasets[5].data.push(data.gz || 0);
 
-                    if (chart.data.labels.length > 50) {
-                        chart.data.labels.shift();
-                        chart.data.datasets.forEach(ds => ds.data.shift());
+                        if (chart.data.labels.length > 50) {
+                            chart.data.labels.shift();
+                            chart.data.datasets.forEach(ds => ds.data.shift());
+                        }
+                        chart.update();
                     }
-                    chart.update();
 
                     if (lastTimestamp > 0) {
                         const deltaTime = data.timestamp - lastTimestamp;
@@ -2240,12 +2549,12 @@
                     lastTimestamp = data.timestamp;
                     dataCount++;
                 } else {
-                    document.getElementById('status').innerHTML = '<span class="status-dot"></span>未连接';
+                    document.getElementById('status').innerHTML = '<span class="status-dot"></span>页面未连通';
                     document.getElementById('status').className = 'status disconnected';
                 }
             } catch (error) {
                 console.error('获取数据失败:', error);
-                document.getElementById('status').innerHTML = '<span class="status-dot"></span>错误';
+                document.getElementById('status').innerHTML = '<span class="status-dot"></span>页面未连通';
                 document.getElementById('status').className = 'status disconnected';
             }
         }
@@ -2253,7 +2562,7 @@
         // 更新统计
         async function updateStats() {
             try {
-                const response = await fetch('/api/stats');
+                const response = await fetch('api/stats');
                 if (response.ok) {
                     const stats = await response.json();
                     document.getElementById('total-records').textContent = stats.total_records;
@@ -2291,6 +2600,7 @@
         loadSamplesCompare();   // 第 8 周：四类样例对照
         refreshInquiry();       // 第 9 周：待答复的主动询问
         updateSources();        // 第 10 周：多来源状态与年龄
+        refreshDelivery();      // 第 14 周：本地已保存 / 远端已收到 双重状态
         refreshPreferences();   // 第 12 周：提醒偏好、配置版本与前后对照
         refreshCapabilities();  // 第 13 周：运行位置与联网能力
         refreshCapNet();        // 第 13 周：外网状态
@@ -2301,6 +2611,7 @@
         setInterval(refreshInquiry, 1500);
         setInterval(updateSources, 2000);
         setInterval(tickSourceAges, 1000);
+        setInterval(refreshDelivery, 2000);   // 第 14 周
         setInterval(refreshPreferences, 5000);
         setInterval(refreshCapabilities, 5000);  // 第 13 周
         setInterval(refreshCapNet, 3000);        // 第 13 周
@@ -2309,7 +2620,7 @@
         // 远程采集
         async function collectOnce() {
             try {
-                const resp = await fetch('/api/collect', {
+                const resp = await fetch('api/collect', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({sensor: 'imu'})
@@ -2326,7 +2637,7 @@
             const timer = setInterval(async () => {
                 attempts++;
                 try {
-                    const resp = await fetch(`/api/collect/${requestId}`);
+                    const resp = await fetch(`api/collect/${requestId}`);
                     if (resp.ok) {
                         const task = await resp.json();
                         updateTaskList();
@@ -2358,7 +2669,7 @@
         // 更新任务列表
         async function updateTaskList() {
             try {
-                const resp = await fetch('/api/tasks?limit=10');
+                const resp = await fetch('api/tasks?limit=10');
                 if (resp.ok) {
                     const result = await resp.json();
                     const container = document.getElementById('task-list');
@@ -2382,7 +2693,7 @@
         // 求助请求
         async function updateHelpList() {
             try {
-                const resp = await fetch('/api/help');
+                const resp = await fetch('api/help');
                 if (resp.ok) {
                     const result = await resp.json();
                     const container = document.getElementById('help-list');
@@ -2416,7 +2727,7 @@
             const msg = prompt('请输入回应内容:', '收到，马上来！');
             if (msg === null) return;
             try {
-                const resp = await fetch(`/api/help/${requestId}/respond`, {
+                const resp = await fetch(`api/help/${requestId}/respond`, {
                     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({message: msg})
                 });
                 if (resp.ok) { alert('已回应'); updateHelpList(); } else { alert('回应失败'); }
@@ -2426,7 +2737,7 @@
         async function cancelHelp(requestId) {
             if (!confirm('确定要取消此求助请求吗？')) return;
             try {
-                const resp = await fetch(`/api/help/${requestId}/cancel`, { method: 'POST', headers: {'Content-Type': 'application/json'} });
+                const resp = await fetch(`api/help/${requestId}/cancel`, { method: 'POST', headers: {'Content-Type': 'application/json'} });
                 if (resp.ok) { alert('已取消'); updateHelpList(); } else { alert('取消失败'); }
             } catch (e) { console.error('取消失败:', e); alert('网络错误'); }
         }
@@ -2453,7 +2764,7 @@
             }
 
             try {
-                const resp = await fetch('/api/image', {
+                const resp = await fetch('api/image', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({device_id: 'esp32-s3-eye', source: 'device'})
@@ -2466,7 +2777,7 @@
                 let result = null;
                 while (Date.now() < deadline) {
                     await new Promise(r => setTimeout(r, 700));
-                    const r2 = await fetch(`/api/image/${task.request_id}`);
+                    const r2 = await fetch(`api/image/${task.request_id}`);
                     result = await r2.json();
                     if (['captured', 'blocked', 'failed', 'timeout'].includes(result.status)) break;
                     if (result.status === 'received') statusEl.textContent = '设备采集中...';
@@ -2533,7 +2844,7 @@
 
         async function refreshInquiry() {
             try {
-                const resp = await fetch('/api/inquiry/pending');
+                const resp = await fetch('api/inquiry/pending');
                 if (!resp.ok) return;
                 const data = await resp.json();
                 // 第 12 周：作用域下拉由服务端 config.scopes 驱动（本机标签取自 reminder_pref）
@@ -2633,7 +2944,7 @@
             const buttons = document.querySelectorAll('#inquiry-card button');
             buttons.forEach(b => b.disabled = true);
             try {
-                const resp = await fetch(`/api/inquiry/${inq.inquiry_id}/answer`, {
+                const resp = await fetch(`api/inquiry/${inq.inquiry_id}/answer`, {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify(body)
@@ -2672,7 +2983,7 @@
             while (Date.now() < deadline) {
                 await new Promise(r => setTimeout(r, 800));
                 try {
-                    const resp = await fetch(`/api/image/${requestId}`);
+                    const resp = await fetch(`api/image/${requestId}`);
                     const img = await resp.json();
                     if (!resp.ok) continue;
                     if (['captured', 'blocked', 'failed', 'timeout'].includes(img.status)) {
@@ -2713,7 +3024,7 @@
 
         async function refreshPreferences() {
             try {
-                const resp = await fetch('/api/preferences');
+                const resp = await fetch('api/preferences');
                 if (!resp.ok) return;
                 renderPreferences(await resp.json());
             } catch (e) { /* 偏好面板失败不影响其它面板 */ }
@@ -2781,19 +3092,19 @@
         }
 
         async function revokePreference(prefId) {
-            await prefPost(`/api/preferences/${prefId}/revoke`, {}, `已撤回偏好 ${prefId}`);
+            await prefPost(`api/preferences/${prefId}/revoke`, {}, `已撤回偏好 ${prefId}`);
         }
 
         async function clearSessionPrefs() {
-            await prefPost('/api/preferences/session/clear', {}, '已清除本轮提醒偏好');
+            await prefPost('api/preferences/session/clear', {}, '已清除本轮提醒偏好');
         }
 
         async function restoreDefaultPrefs() {
-            await prefPost('/api/preferences/restore_default', {}, '已恢复默认提醒');
+            await prefPost('api/preferences/restore_default', {}, '已恢复默认提醒');
         }
 
         async function rollbackVersion(toVersion) {
-            await prefPost('/api/config/rollback', {to_version: toVersion},
+            await prefPost('api/config/rollback', {to_version: toVersion},
                 `已回退到 v${toVersion}`);
         }
 
@@ -2823,7 +3134,7 @@
 
         async function refreshCapabilities() {
             try {
-                const resp = await fetch('/api/capabilities');
+                const resp = await fetch('api/capabilities');
                 if (!resp.ok) return;
                 const data = await resp.json();
                 renderCapGrid(data.capabilities || []);
@@ -2833,7 +3144,7 @@
 
         async function refreshCapNet() {
             try {
-                const resp = await fetch('/api/capabilities/net');
+                const resp = await fetch('api/capabilities/net');
                 if (!resp.ok) return;
                 const d = await resp.json();
                 const el = document.getElementById('cap-net-status');
@@ -2875,7 +3186,7 @@
 
         async function setCapOfflineMode(mode) {
             try {
-                await fetch('/api/capabilities/offline_mode', {
+                await fetch('api/capabilities/offline_mode', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({ mode: mode })
@@ -2888,7 +3199,7 @@
 
         async function refreshCapRecords() {
             try {
-                const resp = await fetch('/api/capabilities/records?limit=30');
+                const resp = await fetch('api/capabilities/records?limit=30');
                 if (!resp.ok) return;
                 const d = await resp.json();
                 const el = document.getElementById('cap-records');
@@ -3012,7 +3323,7 @@
             const box = document.getElementById('image-result');
             box.innerHTML = '<div class="result-card result-meta">正在获取推理结果...</div>';
             try {
-                const resp = await fetch(`/api/image/${requestId}/result`);
+                const resp = await fetch(`api/image/${requestId}/result`);
                 const r = await resp.json();
                 if (!resp.ok) throw new Error(r.error || '查询失败');
                 if (currentImageRequestId !== requestId) return;  // 防止慢响应覆盖新选择
@@ -3218,7 +3529,7 @@
             if (!target) { alert('当前没有可纠错的图像'); return; }
             if (!corrected) { alert('请先填写人工纠正后的标签'); return; }
             try {
-                const resp = await fetch(`/api/image/${target}/feedback`, {
+                const resp = await fetch(`api/image/${target}/feedback`, {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({
@@ -3239,7 +3550,7 @@
         async function loadSamplesCompare() {
             const grid = document.getElementById('samples-grid');
             try {
-                const resp = await fetch('/api/samples/compare');
+                const resp = await fetch('api/samples/compare');
                 const r = await resp.json();
                 if (!resp.ok) throw new Error(r.error || '查询失败');
 
@@ -3325,7 +3636,7 @@
             isProcessing = false;
 
             try {
-                await fetch('/api/cancel', {
+                await fetch('api/cancel', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({request_id: requestId})
@@ -3355,7 +3666,7 @@
             addNlMessage(text, 'user', `请求 ID: ${currentRequestId}`);
 
             try {
-                const resp = await fetch('/api/nl_query', {
+                const resp = await fetch('api/nl_query', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({text: text, request_id: currentRequestId})
@@ -3615,7 +3926,7 @@
             queryStartTime = performance.now();
 
             try {
-                const resp = await fetch('/api/nl_query', {
+                const resp = await fetch('api/nl_query', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({text: text, request_id: currentRequestId})

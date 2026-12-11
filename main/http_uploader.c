@@ -8,6 +8,7 @@
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "cJSON.h"
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -18,11 +19,14 @@ static const char *TAG = "HTTP";
  *
  * @param request_id 可为 NULL；非 NULL 时作为采集任务关联字段
  * @param meta 可为 NULL；非 NULL 时附加第 10 周时间字段
+ * @param replay 第 14 周：true 表示这是本地缓存的补传，服务端据此区分送达状态；
+ *               上行字段名用 from_cache，因为服务端里 replay 已表示"演示回放数据"
  */
 static esp_err_t send_imu_payload(const qma7981_data_t *data,
                                   uint64_t timestamp,
                                   const char *request_id,
-                                  const imu_sample_meta_t *meta)
+                                  const imu_sample_meta_t *meta,
+                                  bool replay)
 {
     if (data == NULL) {
         return ESP_ERR_INVALID_ARG;
@@ -55,6 +59,12 @@ static esp_err_t send_imu_payload(const qma7981_data_t *data,
         }
     }
 
+    /* 第 14 周：补传标记。服务端据此把这条记为"远端稍后收到"，
+     * 观测时间仍按 meta 里的原观测时刻解释。 */
+    if (replay) {
+        cJSON_AddBoolToObject(root, "from_cache", 1);
+    }
+
     char *json_str = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
 
@@ -77,8 +87,9 @@ static esp_err_t send_imu_payload(const qma7981_data_t *data,
         return ESP_FAIL;
     }
 
-    /* 设置请求头和内容 */
+    /* 设置请求头和内容（VPS Basic Auth） */
     esp_http_client_set_header(client, "Content-Type", "application/json");
+    esp_http_client_set_header(client, "Authorization", VPS_AUTH_TOKEN);
     esp_http_client_set_post_field(client, json_str, strlen(json_str));
 
     /* 发送请求 */
@@ -89,6 +100,10 @@ static esp_err_t send_imu_payload(const qma7981_data_t *data,
             if (request_id != NULL) {
                 ESP_LOGI(TAG, "采集上传成功 [%s]: %.2f, %.2f, %.2f",
                          request_id, data->x, data->y, data->z);
+            } else if (replay) {
+                /* 第 14 周：只有拿到 2xx 才可以说"远端已收到" */
+                ESP_LOGI(TAG, "补传成功（远端已收到）: %.2f, %.2f, %.2f",
+                         data->x, data->y, data->z);
             } else {
                 ESP_LOGI(TAG, "上传成功: %.2f, %.2f, %.2f",
                          data->x, data->y, data->z);
@@ -109,14 +124,14 @@ static esp_err_t send_imu_payload(const qma7981_data_t *data,
 
 esp_err_t http_uploader_send_imu(const qma7981_data_t *data, uint64_t timestamp)
 {
-    return send_imu_payload(data, timestamp, NULL, NULL);
+    return send_imu_payload(data, timestamp, NULL, NULL, false);
 }
 
 esp_err_t http_uploader_send_imu_ex(const qma7981_data_t *data,
                                     uint64_t timestamp,
                                     const imu_sample_meta_t *meta)
 {
-    return send_imu_payload(data, timestamp, NULL, meta);
+    return send_imu_payload(data, timestamp, NULL, meta, false);
 }
 
 esp_err_t http_uploader_send_imu_with_request(const qma7981_data_t *data,
@@ -126,7 +141,7 @@ esp_err_t http_uploader_send_imu_with_request(const qma7981_data_t *data,
     if (request_id == NULL) {
         return ESP_ERR_INVALID_ARG;
     }
-    return send_imu_payload(data, timestamp, request_id, NULL);
+    return send_imu_payload(data, timestamp, request_id, NULL, false);
 }
 
 esp_err_t http_uploader_send_imu_with_request_ex(const qma7981_data_t *data,
@@ -137,5 +152,13 @@ esp_err_t http_uploader_send_imu_with_request_ex(const qma7981_data_t *data,
     if (request_id == NULL) {
         return ESP_ERR_INVALID_ARG;
     }
-    return send_imu_payload(data, timestamp, request_id, meta);
+    return send_imu_payload(data, timestamp, request_id, meta, false);
+}
+
+esp_err_t http_uploader_send_imu_replay(const qma7981_data_t *data,
+                                        uint64_t timestamp,
+                                        const imu_sample_meta_t *meta)
+{
+    /* 补传不带 request_id：它对应的是周期观测，不是某一次远程采集命令。 */
+    return send_imu_payload(data, timestamp, NULL, meta, true);
 }

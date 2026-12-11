@@ -15,11 +15,18 @@ IMU 数据接收服务器
 访问：http://localhost:5000
 """
 
+import sys
+import os
+
+# VPS 部署：优先从 vendor/ 加载预打包的 Linux 依赖
+_vendor_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor")
+if os.path.isdir(_vendor_dir) and _vendor_dir not in sys.path:
+    sys.path.insert(0, _vendor_dir)
+
 from flask import Flask, request, jsonify, render_template, send_file
 from flask_cors import CORS
 from datetime import datetime
 import sqlite3
-import os
 import uuid
 import time
 import re
@@ -43,8 +50,35 @@ import context_engine as context_mod
 # 第 13 周：运行位置清单与能力路由（外网判定 + 降级决策 + 路由记录）
 import capability_map as cap_mod
 
+# 第 14 周：送达状态与缺口记账（本地已保存/远端已接收、补传、命令有效期）
+import delivery_state as delivery_mod
+
 app = Flask(__name__)
 CORS(app)  # 允许跨域请求
+
+# VPS 子路径部署：设置 SCRIPT_NAME，让 Flask 正确路由 /groups/liuyu/ 前缀
+_script_name = os.environ.get("SCRIPT_NAME", "")
+if _script_name:
+    app.wsgi_app = lambda environ, start_response, _orig=app.wsgi_app, _sn=_script_name: (
+        _orig({**environ, "SCRIPT_NAME": _sn}, start_response)
+    )
+
+
+# ==================== VPS 部署：HTTP Basic Auth 中间件 ====================
+# 平台转发请求时已携带 Authorization 头，此处做服务端二次校验。
+# 未配置 AUTH_USER 时跳过校验（本地开发模式）。
+AUTH_USER = os.environ.get("AUTH_USER", "")
+AUTH_PASS = os.environ.get("AUTH_PASS", "")
+
+
+@app.before_request
+def _check_basic_auth():
+    """校验 HTTP Basic Auth；未配置凭据时跳过（本地开发）。"""
+    if not AUTH_USER:
+        return
+    auth = request.authorization
+    if not auth or auth.username != AUTH_USER or auth.password != AUTH_PASS:
+        return jsonify({"error": "未授权"}), 401
 
 # ==================== 日志配置（第 6 周任务） ====================
 # 交互日志文件，记录每个请求的生命周期
@@ -52,7 +86,9 @@ CORS(app)  # 允许跨域请求
 # 不要用 addFilter(RequestIdFilter(...)) —— 过滤器会累积且互相覆盖，
 # 并发时会把 A 请求的日志错标成 B 的 request_id。
 # 允许测试/多实例通过 INTERACTION_LOG 指定日志文件，避免与正在运行的服务争用。
-LOG_FILE = os.environ.get("INTERACTION_LOG") or os.path.join(os.path.dirname(__file__), "interaction.log")
+# VPS 部署时 /app 只读，日志写入 /data/；本地开发写入当前目录
+_data_dir = "/data" if os.path.isdir("/data") else os.path.dirname(__file__)
+LOG_FILE = os.environ.get("INTERACTION_LOG") or os.path.join(_data_dir, "interaction.log")
 
 # 使用独立 logger，不修改 root logger，避免影响 Flask/Werkzeug 日志
 logger = logging.getLogger("interaction")
@@ -261,8 +297,8 @@ def classify_intent(user_text: str) -> dict:
     )
     return result
 
-# 数据库文件
-DB_FILE = "imu_data.db"
+# 数据库文件（VPS 部署时写入 /data/，本地开发写入当前目录）
+DB_FILE = os.environ.get("DB_PATH", os.path.join(_data_dir, "imu_data.db"))
 
 # Yaw 估算状态（陀螺仪积分）
 _yaw_estimate = 0.0
@@ -275,8 +311,8 @@ _prev_ts = 0.0
 TASK_TIMEOUT_S = 30
 
 # ==================== 图像采集配置（第 7 周任务） ====================
-# 图像文件保存目录
-IMAGE_DIR = os.path.join(os.path.dirname(__file__), "images")
+# 图像文件保存目录（VPS 部署时写入 /data/images，本地开发写入当前目录）
+IMAGE_DIR = os.environ.get("IMAGE_DIR", os.path.join(_data_dir, "images"))
 # 最少保留：保留最近 N 张图像文件；已有人工纠错的图片永不清理
 # （记录本身始终保留，便于审计和“输入—结果—反馈”对应）
 IMAGE_KEEP_COUNT = 30
@@ -335,6 +371,39 @@ def _update_device_status(c, device_id, now, *, last_seen_at=None,
         c.execute("UPDATE device_status SET imu_error=NULL WHERE device_id=?", (device_id,))
     elif imu_error is not None:
         c.execute("UPDATE device_status SET imu_error=? WHERE device_id=?", (imu_error, device_id))
+
+
+# 第 14 周：过期命令的 error_msg 前缀。状态复用既有的 'timeout'
+# （前端已能渲染），靠这个前缀把"命令过期未下发"与"设备响应超时"区分开。
+COMMAND_EXPIRED_PREFIX = "命令过期："
+
+
+def _expire_stale_commands(c, now: float, ttl_s: int):
+    """把超过有效期、仍未下发的控制命令就地判过期。
+
+    这是第 14 周要显式区分的一件事：
+      - 原始观测允许延迟补传（观测时间不改写，越旧越有保留价值）；
+      - 控制命令过期即失去意义。断网期间攒下的"取一次数据 / 拍一张图"
+        如果在恢复后再补执行，拿到的只是与新时刻无关的数据，
+        必须丢弃并留痕，而不是静默留在队列里等下次投递。
+
+    Returns:
+        (IMU 任务过期数, 图像任务过期数)
+    """
+    note = (f"{COMMAND_EXPIRED_PREFIX}超过 {ttl_s} 秒有效期，未下发，"
+            f"设备恢复后不补执行")
+    cutoff = now - ttl_s
+    imu_expired = c.execute("""
+        UPDATE collection_tasks
+        SET status='timeout', error_msg=?, completed_at=?
+        WHERE status='pending' AND created_at <= ?
+    """, (note, now, cutoff)).rowcount
+    img_expired = c.execute("""
+        UPDATE image_records
+        SET status='timeout', error_msg=?
+        WHERE status='pending' AND source='device' AND created_at <= ?
+    """, (note, cutoff)).rowcount
+    return imu_expired or 0, img_expired or 0
 
 
 def init_db():
@@ -514,6 +583,9 @@ def init_db():
         ON context_traces(generated_at)
     """)
 
+    # 第 14 周：送达状态所需的补传标记、缓存计数与缺口表（只增量补列/建表）。
+    delivery_mod.ensure_schema(c)
+
     conn.commit()
     conn.close()
     print("[DB] 数据库初始化完成")
@@ -537,9 +609,26 @@ def _optional_uint(data: dict, key: str):
     return number if number >= 0 else None
 
 
-def _optional_boot_id(data: dict):
+def _arg_uint(key: str):
+    """读取心跳 URL 上的可选非负整数参数。
+
+    第 14 周：设备把本地缓存计数挂在 query string 上（pend/bufcap/drop/
+    oldest/up）。旧固件不发这些键，缺字段时必须返回 None 表示"未知"，
+    不能当成 0 —— 否则会把"设备没上报"误判成"缓存是空的"。
+    """
+    raw = request.args.get(key)
+    if raw is None:
+        return None
+    try:
+        number = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return number if 0 <= number <= 10 ** 12 else None
+
+
+def _optional_boot_id(data, key: str = "boot_id"):
     """boot_id 只保留短的十六进制串，避免脏数据进入状态页。"""
-    value = data.get("boot_id")
+    value = data.get(key)
     if not isinstance(value, str):
         return None
     value = value.strip().lower()
@@ -559,6 +648,13 @@ def receive_imu():
       - 服务器用"接收时间 - 观测到发送的滞留"换算观测时刻；
       - 缺少新字段时 observed_at 保持 NULL，状态页显示"时效未知"，
         绝不把旧固件的 timestamp 猜成 Unix 时间。
+
+    第 14 周扩展（向后兼容）：
+      - 设备可上报 from_cache=true，表示这条来自断网期间的本地缓存；
+      - 观测时间不改写：滞留量 = send_uptime_ms - observed_uptime_ms
+        就是它在设备里排队的时长，换算式与第 10 周完全一致；
+      - 补传到达时在缺口账目上记一笔，用于回答"补回了多少、还缺多少"。
+      - 字段名用 from_cache 而不是 replay：本服务里 replay 专指演示回放数据。
     """
     data = request.get_json()
 
@@ -575,28 +671,56 @@ def receive_imu():
     boot_id = _optional_boot_id(data)
     observed_uptime_ms = _optional_uint(data, "observed_uptime_ms")
     send_uptime_ms = _optional_uint(data, "send_uptime_ms")
+    raw_cache = data.get("from_cache")
+    from_cache = (raw_cache is True or raw_cache == 1
+                  or (isinstance(raw_cache, str)
+                      and raw_cache.strip().lower() in ("1", "true")))
 
     now = time.time()
     observed_at = None
     age_basis = "unknown"
     transit_ms = None
+    queued_ms = None
     if observed_uptime_ms is not None and send_uptime_ms is not None:
         transit_ms = send_uptime_ms - observed_uptime_ms
         if 0 <= transit_ms <= source_state_mod.MAX_TRANSIT_MS:
             # 用设备自己的单调时钟测滞留，不要求设备与服务端对时。
             observed_at = now - transit_ms / 1000.0
             age_basis = "device_transit"
+            queued_ms = transit_ms if from_cache else None
 
     # 存储到数据库（原始 timestamp 保持原样，不重新解释）
     conn = sqlite3.connect(DB_FILE)
     c = conn.cursor()
+
+    # 第 14 周：断网区间必须在本次请求把 last_seen_at 刷成 now 之前量出来。
+    # 恢复后第一个到达的请求可能是上报也可能是心跳（心跳 2s、上报 0.5s 一批），
+    # 只在心跳里开账会出现"设备确实断网 43 秒、缺口账本却一条都没记"的静默丢失，
+    # 因此两条路径都调用；本路径不带缓存计数，pending/dropped 传 None（不猜）。
+    prior = c.execute(
+        "SELECT last_seen_at FROM device_status WHERE device_id=?",
+        (device_id,),
+    ).fetchone()
+    gap_id = delivery_mod.update_link_accounting(
+        c, device_id, now,
+        last_seen_at=(prior[0] if prior else None),
+        boot_id=boot_id, pending=None, dropped=None,
+        link_ms=delivery_mod.config()["link_ms"],
+    )
+    if from_cache:
+        # 只有真正落库的补传才计入缺口账目（设备说"我发了"不算）。
+        # 放在 INSERT 之前拿到 gap_id，好把这条行挂在对应缺口上。
+        gap_id = delivery_mod.register_cache_arrival(c, device_id, now, gap_id)
+
     c.execute("""
         INSERT INTO imu_data (
             timestamp, ax, ay, az, request_id, observed_at, received_at,
-            observed_uptime_ms, send_uptime_ms, boot_id, age_basis, provenance
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'device')
+            observed_uptime_ms, send_uptime_ms, boot_id, age_basis, provenance,
+            from_cache, queued_ms, gap_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'device', ?, ?, ?)
     """, (data["timestamp"], data["ax"], data["ay"], data["az"], request_id,
-          observed_at, now, observed_uptime_ms, send_uptime_ms, boot_id, age_basis))
+          observed_at, now, observed_uptime_ms, send_uptime_ms, boot_id,
+          age_basis, 1 if from_cache else 0, queued_ms, gap_id))
     data_id = c.lastrowid
 
     # 成功上传同时证明链路可达；清空上一次读取错误。
@@ -627,6 +751,9 @@ def receive_imu():
         "observed_at": observed_at,
         "received_at": now,
         "age_basis": age_basis,
+        # 第 14 周：把"远端已收到"这件事明确回执给设备，含它是不是补传。
+        "from_cache": from_cache,
+        "queued_ms": queued_ms,
     }), 201
 
 
@@ -701,6 +828,9 @@ def get_latest_imu():
             "age_basis": row["age_basis"] or ("device_transit" if observed_at else "unknown"),
             "freshness": freshness,
             "is_stale": None if age_ms is None else bool(age_ms > source_state_mod.ttl_config()["imu_ms"]),
+            # 第 14 周：明确告诉前端这条是不是补传上来的（补传=旧观测，不是实时）
+            "from_cache": int(source_state_mod._row_get(row, "from_cache", 0) or 0),
+            "queued_ms": source_state_mod._row_get(row, "queued_ms"),
             "derived": {"gyro": True, "attitude": True, "yaw": True},
             "derived_note": "gx/gy/gz、pitch/roll/yaw 由加速度变化估算，仅用于展示，不是传感器观测；yaw 无磁力计会漂移。",
         })
@@ -744,6 +874,9 @@ def get_imu_history():
             "age_ms": None if age_ms is None else round(age_ms),
             "age_basis": row["age_basis"] or ("device_transit" if observed_at else "unknown"),
             "provenance": row["provenance"],
+            # 第 14 周：历史列表要能区分实时与补传，避免旧数据冒充实时
+            "from_cache": int(source_state_mod._row_get(row, "from_cache", 0) or 0),
+            "queued_ms": source_state_mod._row_get(row, "queued_ms"),
         })
 
     return jsonify({"data": data, "count": len(data)})
@@ -785,6 +918,25 @@ def get_sources():
     # 第 13 周：追加外网状态
     report["outbound"] = cap_mod.get_outbound_state()
     return jsonify(report)
+
+
+@app.route("/api/delivery", methods=["GET"])
+def get_delivery():
+    """第 14 周：送达状态报告（本地已保存 / 远端已接收 双重口径）。
+
+    纯读接口：不修改观测、不关闭缺口、不判过期命令。
+    状态页刷新多少次都不会改变"某条数据到底有没有补上来"这个事实。
+
+    返回结构见 delivery_state.build_report：
+      link   设备链路在线与否
+      cache  设备自报的本地缓存（pending / dropped / capacity）
+      latest 最近一条实时与最近一条补传
+      gaps   断网缺口账（含仍缺失数量）
+      loss   丢失是否被静默隐藏（silent=false 才算合格）
+      policy 原始观测保留策略 vs 控制命令有效期
+    """
+    device_id = (request.args.get("device_id") or "esp32-s3-eye")[:32]
+    return jsonify(delivery_mod.build_report(DB_FILE, device_id=device_id))
 
 
 # ==================== 第 11 周：交互上下文 API ====================
@@ -930,6 +1082,32 @@ def get_pending_task():
     device_id = (request.args.get("device_id") or "esp32-s3-eye")[:32]
     imu_state = (request.args.get("imu") or "").lower()
     imu_error = (request.args.get("err") or "").lower()
+
+    # 第 14 周：设备自报的本地缓存计数（旧固件不带这些参数时全部为 None，
+    # 服务端就不能断言"本地已保存"，只能报"状态未知"——不猜）。
+    cfg = delivery_mod.config()
+    # 设备端心跳用的是缩写键 boot=（见 command_handler.c），JSON 上报用 boot_id
+    boot_id = _optional_boot_id(request.args, "boot")
+    pending = _arg_uint("pend")
+    bufcap = _arg_uint("bufcap")
+    dropped = _arg_uint("drop")
+    oldest = _arg_uint("oldest")
+    uptime_ms = _arg_uint("up")
+    cache_reported = pending is not None
+
+    # 先读上一次心跳时间：update_link_accounting 必须在本次心跳写库之前跑，
+    # 否则 last_seen_at 已被刷成 now，断网区间就再也量不出来了。
+    prior = c.execute(
+        "SELECT last_seen_at FROM device_status WHERE device_id=?",
+        (device_id,),
+    ).fetchone()
+    delivery_mod.update_link_accounting(
+        c, device_id, now,
+        last_seen_at=(prior[0] if prior else None),
+        boot_id=boot_id, pending=pending, dropped=dropped,
+        link_ms=cfg["link_ms"],
+    )
+
     if imu_state in ("ok", "fail", "busy"):
         fails = request.args.get("fails", type=int)
         if fails is not None:
@@ -937,13 +1115,26 @@ def get_pending_task():
         _update_device_status(
             c, device_id, now,
             last_seen_at=now,
+            boot_id=boot_id,
+            uptime_ms=uptime_ms,
             imu_attempt=imu_state,
             imu_error=imu_error if imu_error in
             ("none", "read", "timeout", "init", "camera_busy", "other") else None,
             imu_fail_count=fails,
         )
     else:
-        _update_device_status(c, device_id, now, last_seen_at=now)
+        _update_device_status(c, device_id, now, last_seen_at=now,
+                              boot_id=boot_id, uptime_ms=uptime_ms)
+
+    if cache_reported:
+        delivery_mod.record_cache_state(
+            c, device_id, now, pending=pending, capacity=bufcap,
+            dropped=dropped, oldest_uptime_ms=oldest, boot_id=boot_id,
+        )
+        delivery_mod.close_gap_if_drained(c, device_id, now, pending)
+
+    # 第 14 周：过期控制命令就地判过期，不再下发（原始观测仍可补传）。
+    _expire_stale_commands(c, now, cfg["command_ttl_s"])
     conn.commit()
 
     # 第 13 周：解析设备自报的能力指纹（cap=imu,cam,key,led）
@@ -1290,7 +1481,7 @@ def _image_dict(row):
                             if row[7] else None),
         "error_msg": row[8],
         "created_at": row[9],
-        "file_url": f"/api/image/{row[0]}/file" if row[4] else None,
+        "file_url": f"api/image/{row[0]}/file" if row[4] else None,
     }
 
 
@@ -2045,7 +2236,7 @@ def get_samples_compare():
             "bucket": bucket,
             "status": img[2],
             "source": img[3],
-            "file_url": f"/api/image/{rid}/file" if img[4] else None,
+            "file_url": f"api/image/{rid}/file" if img[4] else None,
             "captured_at_text": (datetime.fromtimestamp(img[7]).strftime("%Y-%m-%d %H:%M:%S")
                                  if img[7] else None),
             "error_msg": img[8],
@@ -2255,7 +2446,7 @@ def capture_image_and_wait(device_id=None, wait_s=None) -> dict:
                 "source": "device",
                 "request_id": request_id,
                 "captured_at": captured_at,
-                "image_url": f"/api/image/{request_id}/file",
+                "image_url": f"api/image/{request_id}/file",
             }
         if status in ("blocked", "failed", "timeout"):
             reason_map = {
@@ -2797,6 +2988,9 @@ def voice_query():
 
 
 if __name__ == "__main__":
+    # 端口：VPS 平台要求 8000，本地开发默认 5000
+    port = int(os.environ.get("PORT", 5000))
+
     print("=" * 50)
     print("IMU 数据接收服务器")
     print("=" * 50)
@@ -2805,9 +2999,9 @@ if __name__ == "__main__":
     init_db()
 
     # 启动服务器
-    print("\n启动服务器...")
-    print("访问地址：http://localhost:5000")
-    print("API 文档：http://localhost:5000/api/imu (POST)")
+    print(f"\n启动服务器... 端口={port}")
+    print(f"访问地址：http://localhost:{port}")
+    print(f"API 文档：http://localhost:{port}/api/imu (POST)")
     print("\n按 Ctrl+C 停止服务器\n")
 
-    app.run(host="0.0.0.0", port=5000, debug=False)
+    app.run(host="0.0.0.0", port=port, debug=False)
