@@ -62,8 +62,10 @@ main/vps_credentials.h
 # 其他临时文件
 _w11_ui.png
 calib_usality.py
+calib_usability.py
 diag_com5.py
 e2e_week8.py
 test_serial.py
 smoke_onnx.py
+server/repro_w7.py
 .workbuddy/

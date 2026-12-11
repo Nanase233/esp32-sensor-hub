@@ -1563,6 +1563,21 @@
             <div class="policy-list" id="delivery-policy"></div>
         </section>
 
+        <!-- 第 15 周：异常数据统计（重复、乱序、过期命令） -->
+        <section class="card" id="anomaly">
+            <div class="context-head">
+                <div class="card-title" style="margin-bottom:0;">
+                    <span class="icon">⚠️</span> 异常数据统计
+                </div>
+                <div class="context-sub">
+                    重复数据、乱序到达与过期命令的累计计数；用于验证去重、乱序检测与命令有效期机制。
+                </div>
+            </div>
+            <div class="delivery-grid" id="anomaly-grid">
+                <div class="empty-text">正在读取异常统计...</div>
+            </div>
+        </section>
+
         <!-- 第 11 周：根据多源证据回答 + 追问（事实 / 待确认 / 三层对照） -->
         <section class="context-section card" id="context">
             <div class="context-head">
@@ -2320,6 +2335,50 @@
             }
         }
 
+        // ===== 第 15 周：异常数据统计 =====
+        let anomalyStats = null;
+
+        function renderAnomaly(stats) {
+            const grid = document.getElementById('anomaly-grid');
+            if (!stats) {
+                grid.innerHTML = '<div class="empty-text">无法读取异常统计：服务端未响应。</div>';
+                return;
+            }
+            grid.innerHTML = `
+                <div class="delivery-card">
+                    <div class="delivery-label">重复数据</div>
+                    <div class="delivery-big ${stats.duplicate_records > 0 ? 'bad' : 'good'}">
+                        ${esc(stats.duplicate_records || 0)} 条</div>
+                    <div class="delivery-note">相同设备+时刻+加速度值视为重复</div>
+                </div>
+                <div class="delivery-card">
+                    <div class="delivery-label">乱序到达</div>
+                    <div class="delivery-big ${stats.out_of_order_records > 0 ? 'bad' : 'good'}">
+                        ${esc(stats.out_of_order_records || 0)} 条</div>
+                    <div class="delivery-note">observed_at 早于该设备最新一条</div>
+                </div>
+                <div class="delivery-card">
+                    <div class="delivery-label">过期命令</div>
+                    <div class="delivery-big ${stats.expired_commands > 0 ? 'bad' : 'good'}">
+                        ${esc(stats.expired_commands || 0)} 条</div>
+                    <div class="delivery-note">超过 ttl_s 未执行的采集/图像任务</div>
+                </div>
+            `;
+        }
+
+        async function refreshAnomaly() {
+            try {
+                const response = await fetch('api/anomaly/stats');
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                anomalyStats = await response.json();
+                renderAnomaly(anomalyStats);
+            } catch (error) {
+                console.error('获取异常统计失败:', error);
+                anomalyStats = null;
+                renderAnomaly(null);
+            }
+        }
+
         // ==================== 第 11 周：上下文解释与追问 ====================
         // 证据由服务端 context_engine 生成：原始观测 / 派生状态 / 交互决策三层；
         // 前端只负责呈现，不自行补造位置、危险或模型结论。
@@ -2601,6 +2660,7 @@
         refreshInquiry();       // 第 9 周：待答复的主动询问
         updateSources();        // 第 10 周：多来源状态与年龄
         refreshDelivery();      // 第 14 周：本地已保存 / 远端已收到 双重状态
+        refreshAnomaly();       // 第 15 周：异常数据统计（重复、乱序、过期）
         refreshPreferences();   // 第 12 周：提醒偏好、配置版本与前后对照
         refreshCapabilities();  // 第 13 周：运行位置与联网能力
         refreshCapNet();        // 第 13 周：外网状态
@@ -2612,6 +2672,7 @@
         setInterval(updateSources, 2000);
         setInterval(tickSourceAges, 1000);
         setInterval(refreshDelivery, 2000);   // 第 14 周
+        setInterval(refreshAnomaly, 5000);    // 第 15 周
         setInterval(refreshPreferences, 5000);
         setInterval(refreshCapabilities, 5000);  // 第 13 周
         setInterval(refreshCapNet, 3000);        // 第 13 周

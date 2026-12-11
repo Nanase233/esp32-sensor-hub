@@ -27,6 +27,7 @@
 #include "inquiry_handler.h"
 #include "sampling_state.h"
 #include "offline_buffer.h"
+#include "error_codes.h"
 #include "esp_log.h"
 #include "cJSON.h"
 #include "freertos/FreeRTOS.h"
@@ -49,6 +50,9 @@ typedef struct {
     char reason_label[48];                  /* 仅 inquiry 使用 */
     int  attempt_no;                        /* 仅 inquiry 使用：第几轮询问 */
     int  expires_in_s;                      /* 仅 inquiry 使用，<=0 表示未给出 */
+    /* 第 15 周：设备端本地过期检测所需字段 */
+    int  server_time;                       /* 服务端下发时的 Unix 时间戳 */
+    int  ttl_s;                             /* 命令有效期（秒），<=0 表示未给出 */
 } pending_cmd_t;
 
 /**
@@ -127,6 +131,16 @@ static esp_err_t poll_pending_command(pending_cmd_t *cmd)
         if (attempt && cJSON_IsNumber(attempt)) {
             cmd->attempt_no = attempt->valueint;
         }
+
+        /* 第 15 周：解析服务端时间与有效期，用于设备端本地过期检测 */
+        cJSON *srv_time = cJSON_GetObjectItem(root, "server_time");
+        if (srv_time && cJSON_IsNumber(srv_time)) {
+            cmd->server_time = srv_time->valueint;
+        }
+        cJSON *ttl = cJSON_GetObjectItem(root, "ttl_s");
+        if (ttl && cJSON_IsNumber(ttl)) {
+            cmd->ttl_s = ttl->valueint;
+        }
     }
 
     cJSON_Delete(root);
@@ -168,6 +182,33 @@ static esp_err_t mark_failed(const char *request_id, const char *error_msg)
         ESP_LOGW(TAG, "失败已上报: %s - %s", request_id, error_msg);
     }
     return ret;
+}
+
+/**
+ * 判断命令是否已过期（第 15 周）
+ *
+ * 设备端本地过期检测：比较 (当前时间 - server_time) 与 ttl_s。
+ * 若 server_time <= 0 或 ttl_s <= 0，视为无有效期信息，不判过期。
+ *
+ * @param cmd 待检测的命令
+ * @return true 已过期，false 未过期或无有效期信息
+ */
+static bool is_command_expired(const pending_cmd_t *cmd)
+{
+    if (cmd->server_time <= 0 || cmd->ttl_s <= 0) {
+        return false;  /* 无有效期信息，不判过期 */
+    }
+
+    /* 设备端当前 Unix 时间（秒） */
+    int64_t now_s = esp_timer_get_time() / 1000000;
+    int elapsed = (int)(now_s - cmd->server_time);
+
+    if (elapsed > cmd->ttl_s) {
+        ESP_LOGW(TAG, "命令已过期 [ERR_EXPIRED=0x%02X]: %s (已过 %ds > ttl %ds)",
+                 ERR_EXPIRED, cmd->request_id, elapsed, cmd->ttl_s);
+        return true;
+    }
+    return false;
 }
 
 /**
@@ -221,6 +262,12 @@ void command_handler_task(void *pvParameters)
             esp_err_t err = poll_pending_command(&cmd);
 
             if (err == ESP_OK && cmd.request_id[0] != '\0') {
+                /* 第 15 周：设备端本地过期检测，过期命令不执行 */
+                if (is_command_expired(&cmd)) {
+                    ESP_LOGW(TAG, "跳过过期命令: %s (type=%s)", cmd.request_id, cmd.type);
+                    continue;
+                }
+
                 if (strcmp(cmd.type, "inquiry") == 0) {
                     /* 第 9 周：主动询问（画面不可用 → 是否重拍） */
                     ESP_LOGI(TAG, "收到询问命令: %s", cmd.request_id);

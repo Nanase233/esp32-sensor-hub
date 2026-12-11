@@ -443,6 +443,15 @@ def init_db():
     ]:
         _ensure_column(c, "imu_data", column, decl)
 
+    # 第 15 周：重复数据与乱序到达标记。
+    # duplicate=1 表示 (device_id, observed_at, ax, ay, az) 与已有行完全一致；
+    # out_of_order=1 表示 observed_at 早于该设备最新一条，但仍落库保留历史记录。
+    for column, decl in [
+        ("duplicate", "INTEGER DEFAULT 0"),
+        ("out_of_order", "INTEGER DEFAULT 0"),
+    ]:
+        _ensure_column(c, "imu_data", column, decl)
+
     # 旧行的接收时间可以从 created_at（UTC 文本）回填；观测时间仍保持未知。
     c.execute("""
         UPDATE imu_data
@@ -712,15 +721,39 @@ def receive_imu():
         # 放在 INSERT 之前拿到 gap_id，好把这条行挂在对应缺口上。
         gap_id = delivery_mod.register_cache_arrival(c, device_id, now, gap_id)
 
+    # ---- 第 15 周：重复数据与乱序到达检测 ----
+    is_duplicate = False
+    is_out_of_order = False
+    if observed_at is not None:
+        # 去重：同一设备、同一观测时刻、同一加速度值视为重复
+        dup_row = c.execute(
+            "SELECT id FROM imu_data WHERE device_id=? AND observed_at=? "
+            "AND ax=? AND ay=? AND az=? LIMIT 1",
+            (device_id, observed_at, data["ax"], data["ay"], data["az"]),
+        ).fetchone()
+        if dup_row:
+            is_duplicate = True
+
+        # 乱序检测：observed_at 早于该设备最新一条
+        latest_row = c.execute(
+            "SELECT observed_at FROM imu_data WHERE device_id=? "
+            "AND observed_at IS NOT NULL ORDER BY observed_at DESC LIMIT 1",
+            (device_id,),
+        ).fetchone()
+        if latest_row and observed_at < latest_row[0] and not is_duplicate:
+            is_out_of_order = True
+    # ------------------------------------------
+
     c.execute("""
         INSERT INTO imu_data (
             timestamp, ax, ay, az, request_id, observed_at, received_at,
             observed_uptime_ms, send_uptime_ms, boot_id, age_basis, provenance,
-            from_cache, queued_ms, gap_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'device', ?, ?, ?)
+            from_cache, queued_ms, gap_id, duplicate, out_of_order
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'device', ?, ?, ?, ?, ?)
     """, (data["timestamp"], data["ax"], data["ay"], data["az"], request_id,
           observed_at, now, observed_uptime_ms, send_uptime_ms, boot_id,
-          age_basis, 1 if from_cache else 0, queued_ms, gap_id))
+          age_basis, 1 if from_cache else 0, queued_ms, gap_id,
+          1 if is_duplicate else 0, 1 if is_out_of_order else 0))
     data_id = c.lastrowid
 
     # 成功上传同时证明链路可达；清空上一次读取错误。
@@ -901,6 +934,38 @@ def get_stats():
     return jsonify({
         "total_records": total,
         "latest_record": latest or "无"
+    })
+
+
+@app.route("/api/anomaly/stats", methods=["GET"])
+def get_anomaly_stats():
+    """第 15 周：异常数据统计（重复、乱序、过期命令）。
+
+    返回当前数据库中各类异常的累计计数，供前端展示。
+    """
+    conn = sqlite3.connect(DB_FILE)
+    c = conn.cursor()
+
+    # 重复数据计数
+    c.execute("SELECT COUNT(*) FROM imu_data WHERE duplicate=1")
+    duplicate_count = c.fetchone()[0]
+
+    # 乱序到达计数
+    c.execute("SELECT COUNT(*) FROM imu_data WHERE out_of_order=1")
+    out_of_order_count = c.fetchone()[0]
+
+    # 过期命令计数
+    c.execute("SELECT COUNT(*) FROM collection_tasks WHERE status='timeout'")
+    expired_commands = c.fetchone()[0]
+    c.execute("SELECT COUNT(*) FROM image_records WHERE status='timeout'")
+    expired_images = c.fetchone()[0]
+
+    conn.close()
+
+    return jsonify({
+        "duplicate_records": duplicate_count,
+        "out_of_order_records": out_of_order_count,
+        "expired_commands": expired_commands + expired_images,
     })
 
 
@@ -1163,7 +1228,10 @@ def get_pending_task():
             "device_id": img_row[1],
             "sensor": "camera",
             "type": "image",
-            "created_at": img_row[2]
+            "created_at": img_row[2],
+            # 第 15 周：设备端本地过期检测所需字段
+            "server_time": int(now),
+            "ttl_s": cfg["command_ttl_s"],
         })
 
     # 2. 再检查第 9 周的主动询问（未投递过的 asking 询问，投递一次即标记）
@@ -1182,7 +1250,10 @@ def get_pending_task():
             "attempt_no": inq["attempt_no"],
             "max_retake": inq["max_retake"],
             "expires_in_s": inq["remaining_s"],
-            "created_at": inq["created_at"]
+            "created_at": inq["created_at"],
+            # 第 15 周：设备端本地过期检测所需字段
+            "server_time": int(now),
+            "ttl_s": cfg["command_ttl_s"],
         })
 
     # 3. 再检查 IMU 采集任务
@@ -1205,7 +1276,10 @@ def get_pending_task():
             "device_id": row[1],
             "sensor": row[2],
             "type": "imu",
-            "created_at": row[3]
+            "created_at": row[3],
+            # 第 15 周：设备端本地过期检测所需字段
+            "server_time": int(now),
+            "ttl_s": cfg["command_ttl_s"],
         })
     else:
         conn.close()
