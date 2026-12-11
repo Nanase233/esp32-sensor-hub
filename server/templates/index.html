@@ -1483,6 +1483,56 @@
 
         .delivery-note { color: #64748b; font-size: 0.75em; margin-top: 6px; line-height: 1.5; }
 
+        /* ===== 第 16 周：可用性测试面板 ===== */
+        .test-form {
+            display: flex; flex-direction: column; gap: 10px;
+            background: #0f172a; border: 1px solid #1e293b;
+            border-radius: 10px; padding: 14px; margin-bottom: 16px;
+        }
+        .test-form-row {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+            font-size: 0.82em; color: #cbd5e1;
+        }
+        .test-form-row label { color: #94a3b8; font-weight: 600; white-space: nowrap; }
+        .test-form-row select,
+        .test-form-row input[type="text"],
+        .test-form-row input[type="number"] {
+            background: #1e293b; border: 1px solid #334155; border-radius: 6px;
+            color: #e2e8f0; padding: 5px 8px; font-size: 0.95em;
+        }
+        .test-form-row input[type="text"],
+        .test-form-row input[type="number"] { width: 100px; }
+        .test-radio { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+        .test-radio input { accent-color: #3b82f6; }
+        .test-msg { color: #6ee7b7; font-size: 0.82em; min-height: 1.4em; margin-bottom: 12px; }
+        .test-msg.err { color: #fca5a5; }
+
+        .test-metrics { margin-bottom: 16px; }
+        .test-metrics-head {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+        }
+        .test-round-tabs { display: flex; gap: 6px; }
+        .test-tab {
+            background: #1e293b; color: #94a3b8; border: 1px solid #334155;
+            border-radius: 6px; padding: 4px 12px; font-size: 0.82em; cursor: pointer;
+        }
+        .test-tab.active { background: #1e3a8a; color: #bfdbfe; border-color: #3b82f6; }
+
+        .test-compare table {
+            width: 100%; border-collapse: collapse; font-size: 0.82em;
+        }
+        .test-compare th {
+            text-align: left; color: #94a3b8; font-weight: 600;
+            padding: 8px; border-bottom: 1px solid #334155;
+        }
+        .test-compare td {
+            padding: 8px; border-bottom: 1px dashed #1e293b; color: #cbd5e1;
+        }
+        .test-compare .rate-up { color: #6ee7b7; font-weight: 700; }
+        .test-compare .rate-down { color: #fca5a5; font-weight: 700; }
+        .test-compare .rate-same { color: #94a3b8; }
+
         .cache-bar {
             height: 8px; border-radius: 4px; background: #1e293b;
             overflow: hidden; margin-top: 10px;
@@ -1575,6 +1625,85 @@
             </div>
             <div class="delivery-grid" id="anomaly-grid">
                 <div class="empty-text">正在读取异常统计...</div>
+            </div>
+        </section>
+
+        <!-- 第 16 周：可用性测试记录与指标面板 -->
+        <section class="card" id="usability-test">
+            <div class="context-head">
+                <div class="card-title" style="margin-bottom:0;">
+                    <span class="icon">📋</span> 可用性测试（第 16 周）
+                </div>
+                <div class="context-sub">
+                    两轮任务测试：记录每次场景执行的成功/失败、耗时与错误类型；
+                    自动计算完成率与两轮对比，生成问题—证据—修改建议对应表。
+                </div>
+            </div>
+
+            <!-- 记录表单 -->
+            <div class="test-form">
+                <div class="test-form-row">
+                    <label>轮次</label>
+                    <select id="test-round">
+                        <option value="1">第 1 轮（基线）</option>
+                        <option value="2">第 2 轮（对照）</option>
+                    </select>
+                    <label>参与者</label>
+                    <input id="test-participant" type="text" placeholder="P01" maxlength="32">
+                    <label>场景</label>
+                    <select id="test-scenario">
+                        <option value="S1">S1 查看 IMU 数据</option>
+                        <option value="S2">S2 下发采集命令</option>
+                        <option value="S3">S3 断网再恢复</option>
+                        <option value="S4">S4 触发重复数据</option>
+                        <option value="S5">S5 下发过期命令</option>
+                    </select>
+                </div>
+                <div class="test-form-row">
+                    <label>结果</label>
+                    <label class="test-radio"><input type="radio" name="test-success" value="1" checked> 成功</label>
+                    <label class="test-radio"><input type="radio" name="test-success" value="0"> 失败</label>
+                    <label>耗时(秒)</label>
+                    <input id="test-duration" type="number" min="0" placeholder="12">
+                    <label>错误类型</label>
+                    <select id="test-error-type">
+                        <option value="">—</option>
+                        <option value="misunderstand">误解</option>
+                        <option value="timeout">超时</option>
+                        <option value="wrong_op">误操作</option>
+                        <option value="other">其他</option>
+                    </select>
+                </div>
+                <div class="test-form-row">
+                    <label>备注</label>
+                    <input id="test-note" type="text" placeholder="观察备注（可选）" maxlength="200">
+                    <button class="btn-primary" onclick="submitTestRecord()">提交记录</button>
+                </div>
+            </div>
+            <div id="test-msg" class="test-msg"></div>
+
+            <!-- 指标面板 -->
+            <div class="test-metrics">
+                <div class="test-metrics-head">
+                    <span class="card-title" style="margin-bottom:0;">本轮指标</span>
+                    <div class="test-round-tabs">
+                        <button class="test-tab active" data-round="1" onclick="switchTestRound(1)">第 1 轮</button>
+                        <button class="test-tab" data-round="2" onclick="switchTestRound(2)">第 2 轮</button>
+                    </div>
+                </div>
+                <div class="delivery-grid" id="test-metrics-grid">
+                    <div class="empty-text">暂无测试数据</div>
+                </div>
+            </div>
+
+            <!-- 两轮对比表 -->
+            <div class="test-compare">
+                <div class="card-title" style="margin-bottom:12px;">
+                    <span class="icon">📊</span> 两轮对比（按场景）
+                </div>
+                <div id="test-compare-table">
+                    <div class="empty-text">暂无对比数据</div>
+                </div>
             </div>
         </section>
 
@@ -2376,6 +2505,149 @@
                 console.error('获取异常统计失败:', error);
                 anomalyStats = null;
                 renderAnomaly(null);
+            }
+        }
+
+        // ==================== 第 16 周：可用性测试记录与指标 ====================
+        let currentTestRound = 1;
+
+        async function submitTestRecord() {
+            const round = parseInt(document.getElementById('test-round').value);
+            const participant = document.getElementById('test-participant').value.trim();
+            const scenario = document.getElementById('test-scenario').value;
+            const successRadio = document.querySelector('input[name="test-success"]:checked');
+            const success = parseInt(successRadio.value);
+            const durationVal = document.getElementById('test-duration').value;
+            const errorType = document.getElementById('test-error-type').value;
+            const note = document.getElementById('test-note').value.trim();
+            const msgEl = document.getElementById('test-msg');
+
+            if (!participant) {
+                msgEl.textContent = '请填写参与者编号';
+                msgEl.className = 'test-msg err';
+                return;
+            }
+
+            const body = {
+                round: round,
+                participant: participant,
+                scenario: scenario,
+                success: success,
+                duration_s: durationVal ? parseInt(durationVal) : null,
+                error_type: (success === 0 && errorType) ? errorType : null,
+                note: note || null,
+            };
+
+            try {
+                const resp = await fetch('api/test/record', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(body)
+                });
+                if (!resp.ok) {
+                    const err = await resp.json();
+                    throw new Error(err.error || ('HTTP ' + resp.status));
+                }
+                msgEl.textContent = '已记录 ✓';
+                msgEl.className = 'test-msg';
+                // 提交后刷新指标和对比表
+                refreshTestMetrics();
+                refreshTestCompare();
+            } catch (e) {
+                msgEl.textContent = '提交失败：' + esc(e.message);
+                msgEl.className = 'test-msg err';
+            }
+        }
+
+        function switchTestRound(n) {
+            currentTestRound = n;
+            document.querySelectorAll('.test-tab').forEach(btn => {
+                btn.classList.toggle('active', parseInt(btn.dataset.round) === n);
+            });
+            refreshTestMetrics();
+        }
+
+        function renderTestMetrics(metrics) {
+            const grid = document.getElementById('test-metrics-grid');
+            if (!metrics || metrics.total === 0) {
+                grid.innerHTML = '<div class="empty-text">暂无测试数据</div>';
+                return;
+            }
+            const rate = (metrics.completion_rate * 100).toFixed(1);
+            const avgDur = metrics.avg_duration_s != null ? metrics.avg_duration_s + ' 秒' : '—';
+            const errorList = Object.entries(metrics.errors)
+                .map(([k, v]) => `${esc(k)}: ${v}`).join('、') || '无';
+            grid.innerHTML = `
+                <div class="delivery-card">
+                    <div class="delivery-label">任务完成率</div>
+                    <div class="delivery-big ${metrics.completion_rate >= 0.8 ? 'good' : metrics.completion_rate >= 0.5 ? 'warn' : 'bad'}">
+                        ${rate}%</div>
+                    <div class="delivery-note">${metrics.success}/${metrics.total} 成功</div>
+                </div>
+                <div class="delivery-card">
+                    <div class="delivery-label">平均耗时</div>
+                    <div class="delivery-big">${esc(avgDur)}</div>
+                    <div class="delivery-note">仅统计成功样本</div>
+                </div>
+                <div class="delivery-card">
+                    <div class="delivery-label">失败数</div>
+                    <div class="delivery-big ${metrics.fail > 0 ? 'bad' : 'good'}">
+                        ${metrics.fail} 次</div>
+                    <div class="delivery-note">错误类型：${esc(errorList)}</div>
+                </div>
+            `;
+        }
+
+        async function refreshTestMetrics() {
+            try {
+                const resp = await fetch(`api/test/metrics?round=${currentTestRound}`);
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                renderTestMetrics(await resp.json());
+            } catch (e) {
+                console.error('获取测试指标失败:', e);
+                renderTestMetrics(null);
+            }
+        }
+
+        function renderTestCompare(data) {
+            const box = document.getElementById('test-compare-table');
+            if (!data || !data.scenarios || data.scenarios.length === 0) {
+                box.innerHTML = '<div class="empty-text">暂无对比数据</div>';
+                return;
+            }
+            let html = '<table><thead><tr>'
+                + '<th>场景</th><th>第 1 轮成功率</th><th>第 2 轮成功率</th><th>变化</th>'
+                + '</tr></thead><tbody>';
+            for (const s of data.scenarios) {
+                const r1 = s.round1 || {success: 0, fail: 0};
+                const r2 = s.round2 || {success: 0, fail: 0};
+                const r1Total = r1.success + r1.fail;
+                const r2Total = r2.success + r2.fail;
+                const r1Rate = r1Total > 0 ? (r1.success / r1Total * 100).toFixed(0) : '—';
+                const r2Rate = r2Total > 0 ? (r2.success / r2Total * 100).toFixed(0) : '—';
+                let changeClass = 'rate-same', changeText = '—';
+                if (r1Total > 0 && r2Total > 0) {
+                    const diff = parseFloat(r2Rate) - parseFloat(r1Rate);
+                    if (diff > 0) { changeClass = 'rate-up'; changeText = '+' + diff.toFixed(0) + '%'; }
+                    else if (diff < 0) { changeClass = 'rate-down'; changeText = diff.toFixed(0) + '%'; }
+                    else { changeText = '0%'; }
+                }
+                html += `<tr><td>${esc(s.id)}</td><td>${esc(r1Rate)}% (${r1.success}/${r1Total})</td>`
+                    + `<td>${esc(r2Rate)}% (${r2.success}/${r2Total})</td>`
+                    + `<td class="${changeClass}">${changeText}</td></tr>`;
+            }
+            html += '</tbody></table>';
+            box.innerHTML = html;
+        }
+
+        async function refreshTestCompare() {
+            try {
+                const resp = await fetch('api/test/compare');
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                renderTestCompare(await resp.json());
+            } catch (e) {
+                console.error('获取测试对比失败:', e);
+                renderTestCompare(null);
             }
         }
 

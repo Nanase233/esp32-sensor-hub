@@ -595,6 +595,27 @@ def init_db():
     # 第 14 周：送达状态所需的补传标记、缓存计数与缺口表（只增量补列/建表）。
     delivery_mod.ensure_schema(c)
 
+    # 第 16 周：可用性测试记录表（两轮任务测试的原始数据）。
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS test_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            round INTEGER NOT NULL,
+            participant TEXT NOT NULL,
+            scenario TEXT NOT NULL,
+            success INTEGER NOT NULL,
+            duration_s INTEGER,
+            error_type TEXT,
+            note TEXT,
+            created_at REAL NOT NULL
+        )
+    """)
+    c.execute("""
+        CREATE INDEX IF NOT EXISTS idx_test_round ON test_sessions(round)
+    """)
+    c.execute("""
+        CREATE INDEX IF NOT EXISTS idx_test_scenario ON test_sessions(scenario)
+    """)
+
     conn.commit()
     conn.close()
     print("[DB] 数据库初始化完成")
@@ -966,6 +987,123 @@ def get_anomaly_stats():
         "duplicate_records": duplicate_count,
         "out_of_order_records": out_of_order_count,
         "expired_commands": expired_commands + expired_images,
+    })
+
+
+# ==================== 第 16 周：可用性测试记录与指标 API ====================
+
+@app.route("/api/test/record", methods=["POST"])
+def record_test_session():
+    """第 16 周：记录一次任务测试的结果。
+
+    请求体：
+        {"round": 1, "participant": "P01", "scenario": "S1",
+         "success": 1, "duration_s": 12, "error_type": null, "note": "顺利"}
+    """
+    data = request.get_json() or {}
+    round_n = data.get("round")
+    participant = (data.get("participant") or "").strip()[:32]
+    scenario = (data.get("scenario") or "").strip()[:16]
+    success = data.get("success")
+    duration_s = data.get("duration_s")
+    error_type = (data.get("error_type") or "").strip()[:32] or None
+    note = (data.get("note") or "").strip()[:200] or None
+
+    if round_n not in (1, 2):
+        return jsonify({"error": "round 必须为 1 或 2"}), 400
+    if not participant:
+        return jsonify({"error": "participant 不能为空"}), 400
+    if not scenario:
+        return jsonify({"error": "scenario 不能为空"}), 400
+    if success not in (0, 1):
+        return jsonify({"error": "success 必须为 0 或 1"}), 400
+
+    now = time.time()
+    conn = sqlite3.connect(DB_FILE)
+    c = conn.cursor()
+    c.execute("""
+        INSERT INTO test_sessions
+        (round, participant, scenario, success, duration_s, error_type, note, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, (round_n, participant, scenario, success, duration_s, error_type, note, now))
+    conn.commit()
+    conn.close()
+
+    return jsonify({"ok": True, "id": c.lastrowid}), 201
+
+
+@app.route("/api/test/metrics", methods=["GET"])
+def get_test_metrics():
+    """第 16 周：按轮次计算任务完成率、平均耗时、错误分布。"""
+    round_n = request.args.get("round", type=int)
+    if round_n not in (1, 2):
+        return jsonify({"error": "round 必须为 1 或 2"}), 400
+
+    conn = sqlite3.connect(DB_FILE)
+    c = conn.cursor()
+
+    c.execute("""
+        SELECT COUNT(*) AS total,
+               SUM(CASE WHEN success=1 THEN 1 ELSE 0 END) AS success,
+               SUM(CASE WHEN success=0 THEN 1 ELSE 0 END) AS fail,
+               AVG(CASE WHEN success=1 THEN duration_s END) AS avg_duration
+        FROM test_sessions WHERE round=?
+    """, (round_n,))
+    row = c.fetchone()
+    total = row[0] or 0
+    success = row[1] or 0
+    fail = row[2] or 0
+    avg_duration = row[3]
+
+    # 错误类型分布
+    c.execute("""
+        SELECT COALESCE(error_type, 'other') AS et, COUNT(*) AS cnt
+        FROM test_sessions WHERE round=? AND success=0
+        GROUP BY et
+    """, (round_n,))
+    errors = {r[0]: r[1] for r in c.fetchall()}
+    conn.close()
+
+    return jsonify({
+        "round": round_n,
+        "total": total,
+        "success": success,
+        "fail": fail,
+        "completion_rate": round(success / total, 4) if total > 0 else 0.0,
+        "avg_duration_s": round(avg_duration, 1) if avg_duration is not None else None,
+        "errors": errors,
+    })
+
+
+@app.route("/api/test/compare", methods=["GET"])
+def get_test_compare():
+    """第 16 周：两轮测试对比（按场景分组）。"""
+    conn = sqlite3.connect(DB_FILE)
+    c = conn.cursor()
+
+    c.execute("""
+        SELECT scenario, round,
+               SUM(CASE WHEN success=1 THEN 1 ELSE 0 END) AS success,
+               SUM(CASE WHEN success=0 THEN 1 ELSE 0 END) AS fail
+        FROM test_sessions
+        GROUP BY scenario, round
+        ORDER BY scenario, round
+    """)
+    rows = c.fetchall()
+    conn.close()
+
+    # 组装为 {scenario: {round1: {...}, round2: {...}}}
+    scenarios = {}
+    for scenario, round_n, success, fail in rows:
+        if scenario not in scenarios:
+            scenarios[scenario] = {}
+        scenarios[scenario][f"round{round_n}"] = {"success": success, "fail": fail}
+
+    return jsonify({
+        "scenarios": [
+            {"id": sid, **sdata}
+            for sid, sdata in sorted(scenarios.items())
+        ]
     })
 
 
