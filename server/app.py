@@ -106,6 +106,45 @@ logger.propagate = False  # 不传播到 root logger
 # 存储被取消的请求 ID，用于过滤迟到结果
 cancelled_requests = set()
 
+# 第 15 周：乱序判定容差（秒）。observed_at 由服务端接收时刻换算，
+# 毫秒级抖动不算乱序，只有明显早于已入库最新观测时刻才标记。
+OUT_OF_ORDER_TOLERANCE_S = float(os.environ.get("OUT_OF_ORDER_TOLERANCE_S", "0.05"))
+
+# ==================== 有限多轮会话（第 6 周） ====================
+# session_id -> {"pending_text": 待澄清原始请求, "clarify_count": 已澄清轮次, "ts": 时间戳}
+# 澄清次数有上限（MAX_CLARIFY_ROUNDS），超限时终止任务而不是无限追问。
+SESSION_TTL_S = 900
+MAX_CLARIFY_ROUNDS = 2
+sessions = {}
+
+
+def _get_session(sid: str):
+    """读取未过期的会话上下文；过期自动清理并返回 None。"""
+    if not sid:
+        return None
+    s = sessions.get(sid)
+    if not s:
+        return None
+    if time.time() - s.get("ts", 0) > SESSION_TTL_S:
+        sessions.pop(sid, None)
+        return None
+    return s
+
+
+def _set_session_pending(sid: str, text: str, count: int):
+    """记录待澄清上下文（顺带清理过期会话，防止无界增长）。"""
+    if not sid:
+        return
+    now = time.time()
+    for k in [k for k, v in sessions.items() if now - v.get("ts", 0) > SESSION_TTL_S]:
+        sessions.pop(k, None)
+    sessions[sid] = {"pending_text": text, "clarify_count": count, "ts": now}
+
+
+def _clear_session(sid: str):
+    if sid:
+        sessions.pop(sid, None)
+
 # ==================== LLM 配置 ====================
 # 授权语言服务配置（密钥留服务端，不暴露到 ESP32）
 LLM_API_URL = os.environ.get("LLM_API_URL", "")
@@ -444,9 +483,12 @@ def init_db():
         _ensure_column(c, "imu_data", column, decl)
 
     # 第 15 周：重复数据与乱序到达标记。
-    # duplicate=1 表示 (device_id, observed_at, ax, ay, az) 与已有行完全一致；
-    # out_of_order=1 表示 observed_at 早于该设备最新一条，但仍落库保留历史记录。
+    # duplicate=1 表示同一设备、同一观测样本（boot_id + observed_uptime_ms + 三轴读数）
+    # 已经入库过；out_of_order=1 表示观测时刻早于该设备最新一条，但仍落库保留历史。
+    # device_id 必须落列：之前的判定 SQL 按设备过滤，而表里没有这一列，
+    # 一旦设备带上 boot_id/uptime 字段就会 500（OperationalError: no such column）。
     for column, decl in [
+        ("device_id", "TEXT"),
         ("duplicate", "INTEGER DEFAULT 0"),
         ("out_of_order", "INTEGER DEFAULT 0"),
     ]:
@@ -594,6 +636,16 @@ def init_db():
 
     # 第 14 周：送达状态所需的补传标记、缓存计数与缺口表（只增量补列/建表）。
     delivery_mod.ensure_schema(c)
+
+    # 第 15 周：一次性修正历史误标。
+    # 旧规则把"断网期间缓存、恢复后晚到"的补传也判成乱序，导致每次链路恢复
+    # 都在异常统计里累计出上百条误报（实测 VPS 上 256 条 out_of_order 全是
+    # from_cache=1，实时流乱序为 0）。判定已改为只看实时流，这里把旧库中
+    # 属于补传的误标清掉；补传事实仍保留在 from_cache / queued_ms / gap_id 上。
+    c.execute("""
+        UPDATE imu_data SET out_of_order = 0
+        WHERE out_of_order = 1 AND COALESCE(from_cache, 0) = 1
+    """)
 
     # 第 16 周：可用性测试记录表（两轮任务测试的原始数据）。
     c.execute("""
@@ -743,25 +795,41 @@ def receive_imu():
         gap_id = delivery_mod.register_cache_arrival(c, device_id, now, gap_id)
 
     # ---- 第 15 周：重复数据与乱序到达检测 ----
+    # 去重键优先用设备单调时钟（boot_id + observed_uptime_ms）加三轴读数：
+    # 同一条样本在 ACK 丢失后重发时，服务端接收时刻会变，换算出的 observed_at
+    # 随之漂移，只按 observed_at 精确相等判重几乎不会命中。
     is_duplicate = False
     is_out_of_order = False
-    if observed_at is not None:
-        # 去重：同一设备、同一观测时刻、同一加速度值视为重复
+    if observed_uptime_ms is not None and boot_id is not None:
+        dup_row = c.execute(
+            "SELECT id FROM imu_data WHERE device_id=? AND boot_id=? "
+            "AND observed_uptime_ms=? AND ax=? AND ay=? AND az=? LIMIT 1",
+            (device_id, boot_id, observed_uptime_ms,
+             data["ax"], data["ay"], data["az"]),
+        ).fetchone()
+        is_duplicate = dup_row is not None
+    elif observed_at is not None:
+        # 旧固件没有单调时钟字段，只能按换算观测时刻精确比对
         dup_row = c.execute(
             "SELECT id FROM imu_data WHERE device_id=? AND observed_at=? "
             "AND ax=? AND ay=? AND az=? LIMIT 1",
             (device_id, observed_at, data["ax"], data["ay"], data["az"]),
         ).fetchone()
-        if dup_row:
-            is_duplicate = True
+        is_duplicate = dup_row is not None
 
-        # 乱序检测：observed_at 早于该设备最新一条
+    if observed_at is not None and not from_cache:
+        # 乱序检测：观测时刻早于该设备已入库的最新一条（留容差避开换算噪声）。
+        # 补传（from_cache=1）不参与判定：断网期间缓存的观测本来就是晚到的，属第 14 周
+        # 既定行为，任务要求也写明"补传的观测仍可作为历史记录"。若把它算成异常，
+        # 每次链路恢复都会刷出上百条误报，真正的实时流乱序反而被淹没。
+        # 迟到程度已经由 from_cache / queued_ms / gap_id 三列完整记录，信息不丢。
         latest_row = c.execute(
             "SELECT observed_at FROM imu_data WHERE device_id=? "
             "AND observed_at IS NOT NULL ORDER BY observed_at DESC LIMIT 1",
             (device_id,),
         ).fetchone()
-        if latest_row and observed_at < latest_row[0] and not is_duplicate:
+        if (latest_row and observed_at < latest_row[0] - OUT_OF_ORDER_TOLERANCE_S
+                and not is_duplicate):
             is_out_of_order = True
     # ------------------------------------------
 
@@ -769,12 +837,12 @@ def receive_imu():
         INSERT INTO imu_data (
             timestamp, ax, ay, az, request_id, observed_at, received_at,
             observed_uptime_ms, send_uptime_ms, boot_id, age_basis, provenance,
-            from_cache, queued_ms, gap_id, duplicate, out_of_order
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'device', ?, ?, ?, ?, ?)
+            from_cache, queued_ms, gap_id, duplicate, out_of_order, device_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'device', ?, ?, ?, ?, ?, ?)
     """, (data["timestamp"], data["ax"], data["ay"], data["az"], request_id,
           observed_at, now, observed_uptime_ms, send_uptime_ms, boot_id,
           age_basis, 1 if from_cache else 0, queued_ms, gap_id,
-          1 if is_duplicate else 0, 1 if is_out_of_order else 0))
+          1 if is_duplicate else 0, 1 if is_out_of_order else 0, device_id))
     data_id = c.lastrowid
 
     # 成功上传同时证明链路可达；清空上一次读取错误。
@@ -963,6 +1031,7 @@ def get_anomaly_stats():
     """第 15 周：异常数据统计（重复、乱序、过期命令）。
 
     返回当前数据库中各类异常的累计计数，供前端展示。
+    乱序只统计实时流；断网补传的晚到单列为 late_replay_records，不混进异常。
     """
     conn = sqlite3.connect(DB_FILE)
     c = conn.cursor()
@@ -971,9 +1040,20 @@ def get_anomaly_stats():
     c.execute("SELECT COUNT(*) FROM imu_data WHERE duplicate=1")
     duplicate_count = c.fetchone()[0]
 
-    # 乱序到达计数
+    # 乱序到达计数（仅实时流；补传晚到不计入异常，见 receive_imu）
     c.execute("SELECT COUNT(*) FROM imu_data WHERE out_of_order=1")
     out_of_order_count = c.fetchone()[0]
+
+    # 补传迟到单独计量：这是第 14 周链路的既定行为，属"迟到但有据可查"，
+    # 放在异常计数之外，方便回答"晚到的数据有多少、是不是故障"。
+    c.execute("SELECT COUNT(*) FROM imu_data WHERE COALESCE(from_cache, 0)=1")
+    late_replay_count = c.fetchone()[0]
+    c.execute("""
+        SELECT MAX(queued_ms) FROM imu_data
+        WHERE COALESCE(from_cache, 0)=1 AND queued_ms IS NOT NULL
+    """)
+    _max_q = c.fetchone()[0]
+    late_replay_max_ms = int(_max_q) if _max_q is not None else None
 
     # 过期命令计数
     c.execute("SELECT COUNT(*) FROM collection_tasks WHERE status='timeout'")
@@ -987,6 +1067,9 @@ def get_anomaly_stats():
         "duplicate_records": duplicate_count,
         "out_of_order_records": out_of_order_count,
         "expired_commands": expired_commands + expired_images,
+        # 第 14 周补传迟到：不计入异常，但必须能被看见（含最大滞留时长）
+        "late_replay_records": late_replay_count,
+        "late_replay_max_ms": late_replay_max_ms,
     })
 
 
@@ -2531,11 +2614,12 @@ def query_last_data(device_id: str, sensor: str) -> dict:
     }
 
 
-def collect_new_data(device_id: str, sensor: str) -> dict:
+def collect_new_data(device_id: str, sensor: str, cancel_token: str = None) -> dict:
     """
     工具：请求设备重新采集一次。
     创建采集任务，轮询等待 ESP32 完成并上传，基于真实结果回复。
     无设备完成证据时不回复"已采集成功"。
+    cancel_token：上层 nl_query 的 request_id，用户在等待期间取消时提前退出轮询。
     """
     # 校验设备
     if device_id and device_id not in VALID_DEVICES:
@@ -2570,6 +2654,15 @@ def collect_new_data(device_id: str, sensor: str) -> dict:
     max_wait = TASK_TIMEOUT_S
     start = time.time()
     while time.time() - start < max_wait:
+        # 第 6 周：等待期间被取消则立即退出，不再谎报超时/成功
+        if cancel_token and cancel_token in cancelled_requests:
+            return {
+                "success": False,
+                "cancelled": True,
+                "message": "任务已取消。",
+                "source": "cancelled",
+                "collect_task_id": request_id,
+            }
         time.sleep(1)
         conn = sqlite3.connect(DB_FILE)
         c = conn.cursor()
@@ -2618,11 +2711,12 @@ def collect_new_data(device_id: str, sensor: str) -> dict:
     }
 
 
-def capture_image_and_wait(device_id=None, wait_s=None) -> dict:
+def capture_image_and_wait(device_id=None, wait_s=None, cancel_token: str = None) -> dict:
     """
     工具：请求设备按需拍摄一张环境图像，并等待采集结果。
 
     回复中必须明确「是否成功」与「采集时刻」，不臆测成功。
+    cancel_token：上层 nl_query 的 request_id，等待期间被取消时提前退出轮询。
     """
     device_id = device_id or "esp32-s3-eye"
     if device_id not in VALID_DEVICES:
@@ -2636,6 +2730,15 @@ def capture_image_and_wait(device_id=None, wait_s=None) -> dict:
     deadline = time.time() + (wait_s or IMAGE_TIMEOUT_S)
 
     while time.time() < deadline:
+        # 第 6 周：等待期间被取消则立即退出
+        if cancel_token and cancel_token in cancelled_requests:
+            return {
+                "success": False,
+                "cancelled": True,
+                "message": "任务已取消。",
+                "source": "cancelled",
+                "request_id": request_id,
+            }
         time.sleep(0.5)
         conn = sqlite3.connect(DB_FILE)
         c = conn.cursor()
@@ -2687,7 +2790,7 @@ def nl_query():
     自然语言查询入口（第 4 周任务）。
     接收用户自然语言输入，通过 LLM 意图识别后路由到对应工具。
 
-    请求体：{"text": "用户输入", "request_id": "可选的请求 ID"}
+    请求体：{"text": "用户输入", "request_id": "可选的请求 ID", "session_id": "可选的会话 ID（第 6 周有限多轮）"}
     返回：结构化结果（包含来源、时间、状态、request_id、处理时间）
     """
     start_time = time.time()
@@ -2695,6 +2798,7 @@ def nl_query():
     data = request.get_json() or {}
     user_text = data.get("text", "").strip()
     request_id = data.get("request_id") or str(uuid.uuid4())[:8]
+    session_id = (data.get("session_id") or "").strip() or None
 
     if not user_text:
         return jsonify({"error": "请输入查询内容"}), 400
@@ -2770,7 +2874,19 @@ def nl_query():
         }), 200
 
     # 1. 意图识别（LLM 优先，规则回退）
-    intent_result = classify_intent(user_text)
+    # 第 6 周：有限多轮——上一轮在等澄清时，把原请求与本次补充合并后重新判定；
+    # 若合并结果变成范围外（用户换了话题），退回只按本次输入判定。
+    session = _get_session(session_id)
+    pending = session.get("pending_text") if session else None
+    clarify_count = session.get("clarify_count", 0) if session else 0
+
+    if pending:
+        intent_result = classify_intent(f"{pending} {user_text}")
+        if intent_result.get("intent") == "out_of_scope":
+            intent_result = classify_intent(user_text)
+            clarify_count = 0
+    else:
+        intent_result = classify_intent(user_text)
     intent = intent_result.get("intent", "out_of_scope")
 
     # 2. 根据意图路由到工具
@@ -2782,22 +2898,52 @@ def nl_query():
     elif intent == "collect_new":
         tool_result = collect_new_data(
             intent_result.get("device_id"),
-            intent_result.get("sensor")
+            intent_result.get("sensor"),
+            cancel_token=request_id,
         )
     elif intent == "capture_image":
-        tool_result = capture_image_and_wait(intent_result.get("device_id"))
+        tool_result = capture_image_and_wait(
+            intent_result.get("device_id"), cancel_token=request_id
+        )
     elif intent == "ambiguous":
-        tool_result = {
-            "success": False,
-            "message": "您的请求不够明确。请说明是'查看上次数据'还是'重新采集一次'？",
-            "source": "intent_classifier",
-        }
+        # 第 6 周：澄清轮次有上限，超限终止任务而不是无限追问
+        if clarify_count >= MAX_CLARIFY_ROUNDS:
+            _clear_session(session_id)
+            tool_result = {
+                "success": False,
+                "message": "多次澄清后仍无法明确请求，本次任务已终止。请完整描述，例如'重新采集一次IMU数据'。",
+                "source": "intent_classifier",
+            }
+        else:
+            merged = f"{pending} {user_text}" if pending else user_text
+            _set_session_pending(session_id, merged, clarify_count + 1)
+            tool_result = {
+                "success": False,
+                "message": "您的请求不够明确。请说明是'查看上次数据'还是'重新采集一次'？",
+                "source": "intent_classifier",
+                "clarify_round": clarify_count + 1,
+            }
     else:  # out_of_scope
         tool_result = {
             "success": False,
             "message": "抱歉，我只能处理传感器数据查询和采集相关的请求。",
             "source": "intent_classifier",
         }
+
+    # 具体意图已进入执行，清除待澄清上下文
+    if intent in ("query_last", "collect_new", "capture_image"):
+        _clear_session(session_id)
+
+    # 第 6 周：等待设备期间被取消，如实返回 cancelled
+    if tool_result.get("cancelled"):
+        cancelled_requests.discard(request_id)
+        return jsonify({
+            "request_id": request_id,
+            "status": "cancelled",
+            "intent": intent,
+            "message": "任务已取消",
+            "processing_time_ms": round((time.time() - start_time) * 1000, 2),
+        }), 200
 
     processing_time_ms = (time.time() - start_time) * 1000
     logger.info(f"完成处理：intent={intent}, time={processing_time_ms:.0f}ms",

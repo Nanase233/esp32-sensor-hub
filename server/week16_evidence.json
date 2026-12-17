@@ -1,0 +1,543 @@
+{
+  "week": 16,
+  "title": "两轮可比较记录与指标计算验收",
+  "generated_at": 1797491506.1927454,
+  "total": 15,
+  "pass": 15,
+  "fail": 0,
+  "injected_round1": [
+    [
+      1,
+      "P01",
+      "S1",
+      1,
+      12.0,
+      null,
+      "顺利完成"
+    ],
+    [
+      1,
+      "P02",
+      "S1",
+      1,
+      20.0,
+      null,
+      "问了两次才听懂"
+    ],
+    [
+      1,
+      "P03",
+      "S1",
+      0,
+      90.0,
+      "no_response",
+      "设备没响应，放弃"
+    ],
+    [
+      1,
+      "P01",
+      "S2",
+      1,
+      35.0,
+      null,
+      "拍照成功但耗时久"
+    ],
+    [
+      1,
+      "P04",
+      "S2",
+      0,
+      120.0,
+      "timeout",
+      "等到超时"
+    ],
+    [
+      1,
+      "P05",
+      "S2",
+      0,
+      8.0,
+      null,
+      "评价满意但任务其实没完成"
+    ]
+  ],
+  "injected_round2": [
+    [
+      2,
+      "P01",
+      "S1",
+      1,
+      6.0,
+      null,
+      "一次说清"
+    ],
+    [
+      2,
+      "P02",
+      "S1",
+      1,
+      7.0,
+      null,
+      "有澄清提示"
+    ],
+    [
+      2,
+      "P03",
+      "S1",
+      1,
+      11.0,
+      null,
+      "上次失败这次成功"
+    ],
+    [
+      2,
+      "P01",
+      "S2",
+      1,
+      14.0,
+      null,
+      "更快"
+    ],
+    [
+      2,
+      "P04",
+      "S2",
+      0,
+      60.0,
+      "no_response",
+      "仍有偶发无响应"
+    ]
+  ],
+  "cases": [
+    {
+      "case": "W16-01 test_sessions 原始记录表齐备",
+      "pass": true,
+      "detail": "列集合 ['created_at', 'duration_s', 'error_type', 'id', 'note', 'participant', 'round', 'scenario', 'success']",
+      "attribution": "server",
+      "recorded_at": 1797491506.0334404,
+      "columns": [
+        "created_at",
+        "duration_s",
+        "error_type",
+        "id",
+        "note",
+        "participant",
+        "round",
+        "scenario",
+        "success"
+      ]
+    },
+    {
+      "case": "W16-02 写入一条同伴测试记录",
+      "pass": true,
+      "detail": "HTTP 201，id=1",
+      "attribution": "server",
+      "recorded_at": 1797491506.0489883,
+      "response": {
+        "id": 1,
+        "ok": true
+      }
+    },
+    {
+      "case": "W16-03 轮次非 1/2 被拒绝",
+      "pass": true,
+      "detail": "round=3 → 400，不污染两轮对照的分母",
+      "attribution": "server",
+      "recorded_at": 1797491506.0489883,
+      "response": {
+        "error": "round 必须为 1 或 2"
+      }
+    },
+    {
+      "case": "W16-04 缺参与者/场景/非法 success 均被拒绝",
+      "pass": true,
+      "detail": "三类非法入参都返回 error 字段（success 只允许 0/1，避免成功率被脏数据污染）",
+      "attribution": "server",
+      "recorded_at": 1797491506.0499895,
+      "responses": [
+        {
+          "error": "participant 不能为空"
+        },
+        {
+          "error": "scenario 不能为空"
+        },
+        {
+          "error": "success 必须为 0 或 1"
+        }
+      ]
+    },
+    {
+      "case": "W16-05 第一轮样本数与成功/失败数对应原始记录",
+      "pass": true,
+      "detail": "原始 6 条 → total=6 success=3 fail=3",
+      "attribution": "server",
+      "recorded_at": 1797491506.1661465,
+      "metrics": {
+        "avg_duration_s": 22.3,
+        "completion_rate": 0.5,
+        "errors": {
+          "no_response": 1,
+          "other": 1,
+          "timeout": 1
+        },
+        "fail": 3,
+        "round": 1,
+        "success": 3,
+        "total": 6
+      },
+      "raw": [
+        {
+          "id": 1,
+          "round": 1,
+          "participant": "P01",
+          "scenario": "S1",
+          "success": 1,
+          "duration_s": 12,
+          "error_type": null,
+          "note": "顺利完成",
+          "created_at": 1797491506.0344427
+        },
+        {
+          "id": 2,
+          "round": 1,
+          "participant": "P02",
+          "scenario": "S1",
+          "success": 1,
+          "duration_s": 20,
+          "error_type": null,
+          "note": "问了两次才听懂",
+          "created_at": 1797491506.0499895
+        },
+        {
+          "id": 3,
+          "round": 1,
+          "participant": "P03",
+          "scenario": "S1",
+          "success": 0,
+          "duration_s": 90,
+          "error_type": "no_response",
+          "note": "设备没响应，放弃",
+          "created_at": 1797491506.0625472
+        },
+        {
+          "id": 4,
+          "round": 1,
+          "participant": "P01",
+          "scenario": "S2",
+          "success": 1,
+          "duration_s": 35,
+          "error_type": null,
+          "note": "拍照成功但耗时久",
+          "created_at": 1797491506.0767934
+        },
+        {
+          "id": 5,
+          "round": 1,
+          "participant": "P04",
+          "scenario": "S2",
+          "success": 0,
+          "duration_s": 120,
+          "error_type": "timeout",
+          "note": "等到超时",
+          "created_at": 1797491506.0883422
+        },
+        {
+          "id": 6,
+          "round": 1,
+          "participant": "P05",
+          "scenario": "S2",
+          "success": 0,
+          "duration_s": 8,
+          "error_type": null,
+          "note": "评价满意但任务其实没完成",
+          "created_at": 1797491506.0993862
+        }
+      ]
+    },
+    {
+      "case": "W16-06 完成率分母含失败样本",
+      "pass": true,
+      "detail": "completion_rate=0.5 = 3/6（不是只按成功记录算的 100%）",
+      "attribution": "server",
+      "recorded_at": 1797491506.1661465,
+      "completion_rate": 0.5,
+      "expected": 0.5,
+      "denominator": 6
+    },
+    {
+      "case": "W16-07 平均耗时口径明确（仅成功样本）",
+      "pass": true,
+      "detail": "成功样本耗时 [12, 20, 35] → 均值 22.3s；失败耗时不计入（口径在证据里可复核）",
+      "attribution": "server",
+      "recorded_at": 1797491506.1661465,
+      "success_durations": [
+        12,
+        20,
+        35
+      ],
+      "avg": 22.3,
+      "fail_durations": [
+        90,
+        120,
+        8
+      ]
+    },
+    {
+      "case": "W16-08 错误分布按类型归类且缺省归入 other",
+      "pass": true,
+      "detail": "errors={'no_response': 1, 'other': 1, 'timeout': 1} 与原始失败记录一致",
+      "attribution": "server",
+      "recorded_at": 1797491506.1661465,
+      "errors": {
+        "no_response": 1,
+        "other": 1,
+        "timeout": 1
+      },
+      "expected": {
+        "no_response": 1,
+        "timeout": 1,
+        "other": 1
+      },
+      "raw_failures": [
+        {
+          "participant": "P03",
+          "scenario": "S1",
+          "error_type": "no_response"
+        },
+        {
+          "participant": "P04",
+          "scenario": "S2",
+          "error_type": "timeout"
+        },
+        {
+          "participant": "P05",
+          "scenario": "S2",
+          "error_type": null
+        }
+      ]
+    },
+    {
+      "case": "W16-09 第二轮指标同样与原始记录一致",
+      "pass": true,
+      "detail": "total=5 success=4 fail=1 rate=0.8",
+      "attribution": "server",
+      "recorded_at": 1797491506.1671457,
+      "metrics": {
+        "avg_duration_s": 9.5,
+        "completion_rate": 0.8,
+        "errors": {
+          "no_response": 1
+        },
+        "fail": 1,
+        "round": 2,
+        "success": 4,
+        "total": 5
+      },
+      "raw": [
+        {
+          "id": 7,
+          "round": 2,
+          "participant": "P01",
+          "scenario": "S1",
+          "success": 1,
+          "duration_s": 6,
+          "error_type": null,
+          "note": "一次说清",
+          "created_at": 1797491506.1104202
+        },
+        {
+          "id": 8,
+          "round": 2,
+          "participant": "P02",
+          "scenario": "S1",
+          "success": 1,
+          "duration_s": 7,
+          "error_type": null,
+          "note": "有澄清提示",
+          "created_at": 1797491506.1214578
+        },
+        {
+          "id": 9,
+          "round": 2,
+          "participant": "P03",
+          "scenario": "S1",
+          "success": 1,
+          "duration_s": 11,
+          "error_type": null,
+          "note": "上次失败这次成功",
+          "created_at": 1797491506.133018
+        },
+        {
+          "id": 10,
+          "round": 2,
+          "participant": "P01",
+          "scenario": "S2",
+          "success": 1,
+          "duration_s": 14,
+          "error_type": null,
+          "note": "更快",
+          "created_at": 1797491506.1430573
+        },
+        {
+          "id": 11,
+          "round": 2,
+          "participant": "P04",
+          "scenario": "S2",
+          "success": 0,
+          "duration_s": 60,
+          "error_type": "no_response",
+          "note": "仍有偶发无响应",
+          "created_at": 1797491506.154105
+        }
+      ]
+    },
+    {
+      "case": "W16-10 两轮对照按场景分组可比",
+      "pass": true,
+      "detail": "compare 输出 {\"S1\": {\"id\": \"S1\", \"round1\": {\"fail\": 1, \"success\": 2}, \"round2\": {\"fail\": 0, \"success\": 3}}, \"S2\": {\"id\": \"S2\", \"round1\": {\"fail\": 2, \"success\": 1}, \"round2\": {\"fail\": 1, \"success\": 1}}}",
+      "attribution": "server",
+      "recorded_at": 1797491506.168146,
+      "compare": {
+        "scenarios": [
+          {
+            "id": "S1",
+            "round1": {
+              "fail": 1,
+              "success": 2
+            },
+            "round2": {
+              "fail": 0,
+              "success": 3
+            }
+          },
+          {
+            "id": "S2",
+            "round1": {
+              "fail": 2,
+              "success": 1
+            },
+            "round2": {
+              "fail": 1,
+              "success": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case": "W16-11 改进前后差异可计算并留原始支撑",
+      "pass": true,
+      "detail": "完成率 0.5 → 0.8（+0.3），平均耗时 22.3s → 9.5s，两轮原始记录合计 11 条",
+      "attribution": "server",
+      "recorded_at": 1797491506.168146,
+      "delta_rate": 0.3,
+      "round1": {
+        "total": 6,
+        "success": 3,
+        "fail": 3,
+        "completion_rate": 0.5,
+        "avg_duration_s": 22.3
+      },
+      "round2": {
+        "total": 5,
+        "success": 4,
+        "fail": 1,
+        "completion_rate": 0.8,
+        "avg_duration_s": 9.5
+      }
+    },
+    {
+      "case": "W16-12 失败尝试保留在原始记录中（未取最好一次覆盖）",
+      "pass": true,
+      "detail": "库内 success=0 记录 4 条，与两轮指标之和一致",
+      "attribution": "server",
+      "recorded_at": 1797491506.168146,
+      "failures": [
+        {
+          "participant": "P03",
+          "scenario": "S1",
+          "error_type": "no_response",
+          "note": "设备没响应，放弃"
+        },
+        {
+          "participant": "P04",
+          "scenario": "S2",
+          "error_type": "timeout",
+          "note": "等到超时"
+        },
+        {
+          "participant": "P05",
+          "scenario": "S2",
+          "error_type": null,
+          "note": "评价满意但任务其实没完成"
+        },
+        {
+          "participant": "P04",
+          "scenario": "S2",
+          "error_type": "no_response",
+          "note": "仍有偶发无响应"
+        }
+      ]
+    },
+    {
+      "case": "W16-13 每个场景的样本数可核对（n=success+fail）",
+      "pass": true,
+      "detail": "分场景样本数 [(('S1', 1), 3), (('S1', 2), 3), (('S2', 1), 3), (('S2', 2), 2)]，总记录 11 条",
+      "attribution": "server",
+      "recorded_at": 1797491506.168146,
+      "samples": {
+        "S1-round1": 3,
+        "S1-round2": 3,
+        "S2-round1": 3,
+        "S2-round2": 2
+      },
+      "db_total": 11
+    },
+    {
+      "case": "W16-14 满意评价不改变任务成功判定",
+      "pass": true,
+      "detail": "记录 note 写明'满意'但 success=0，仍计入失败并把完成率从 0.8 拉到 0.6667（指标只认 success 字段）",
+      "attribution": "server",
+      "recorded_at": 1797491506.1807063,
+      "metrics": {
+        "avg_duration_s": 9.5,
+        "completion_rate": 0.6667,
+        "errors": {
+          "no_response": 1,
+          "wrong_result": 1
+        },
+        "fail": 2,
+        "round": 2,
+        "success": 4,
+        "total": 6
+      },
+      "raw": {
+        "id": 12,
+        "round": 2,
+        "participant": "P06",
+        "scenario": "S1",
+        "success": 0,
+        "duration_s": 5,
+        "error_type": "wrong_result",
+        "note": "用户评价：挺满意的，界面很好看",
+        "created_at": 1797491506.168146
+      }
+    },
+    {
+      "case": "W16-15 无记录时指标安全返回而非除零",
+      "pass": true,
+      "detail": "空轮次 → total=0 completion_rate=0.0 avg_duration_s=None",
+      "attribution": "server",
+      "recorded_at": 1797491506.1927454,
+      "metrics": {
+        "avg_duration_s": null,
+        "completion_rate": 0.0,
+        "errors": {},
+        "fail": 0,
+        "round": 1,
+        "success": 0,
+        "total": 0
+      }
+    }
+  ]
+}

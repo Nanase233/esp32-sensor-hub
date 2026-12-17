@@ -52,6 +52,7 @@ Thumbs.db
 
 # VPS 部署相关（不提交）
 server/vendor/
+server/vendor_bak/
 deploy.json
 vps_upload.py
 deploy_stop.json

@@ -11,14 +11,15 @@
 
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            background: #0f172a;
+            background: #0b1120;
             color: #e2e8f0;
             min-height: 100vh;
         }
 
         /* ===== 顶部导航栏 ===== */
         .topbar {
-            background: #1e293b;
+            background: rgba(30,41,59,0.85);
+            backdrop-filter: blur(12px);
             border-bottom: 1px solid #334155;
             padding: 12px 24px;
             display: flex;
@@ -33,6 +34,8 @@
             font-size: 1.2em;
             font-weight: 700;
             color: #f8fafc;
+            border-left: 3px solid #3b82f6;
+            padding-left: 12px;
         }
 
         .topbar-right {
@@ -60,36 +63,29 @@
             display: inline-block;
         }
 
-        .status.connected .status-dot { background: #6ee7b7; }
+        .status.connected .status-dot { background: #6ee7b7; animation: pulse-dot 2s ease-in-out infinite; }
         .status.disconnected .status-dot { background: #fca5a5; }
 
-        /* ===== 主网格布局 ===== */
-        .dashboard {
-            display: grid;
-            grid-template-columns: 2fr 1fr;
-            gap: 16px;
-            padding: 16px;
-            max-width: 1600px;
-            margin: 0 auto;
+        @keyframes pulse-dot {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(110,231,183,0.4); }
+            50% { box-shadow: 0 0 0 4px rgba(110,231,183,0); }
         }
-
-        .col-left { display: flex; flex-direction: column; gap: 16px; }
-        .col-right { display: flex; flex-direction: column; gap: 16px; }
 
         /* ===== 卡片 ===== */
         .card {
             background: #1e293b;
-            border: 1px solid #334155;
-            border-radius: 12px;
+            border: 1px solid rgba(51,65,85,0.6);
+            border-radius: 14px;
             padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
         }
 
         .card-title {
-            font-size: 0.85em;
-            font-weight: 600;
-            color: #94a3b8;
+            font-size: 0.78em;
+            font-weight: 700;
+            color: #64748b;
             text-transform: uppercase;
-            letter-spacing: 0.05em;
+            letter-spacing: 0.06em;
             margin-bottom: 16px;
             display: flex;
             align-items: center;
@@ -106,12 +102,26 @@
         }
 
         .axis-box {
-            background: #0f172a;
+            background: #0b1120;
             border: 1px solid #334155;
             border-radius: 10px;
             padding: 16px 12px;
             text-align: center;
+            position: relative;
+            overflow: hidden;
         }
+
+        .axis-box::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+        }
+        .axis-box:nth-child(1)::after { background: #f87171; }
+        .axis-box:nth-child(2)::after { background: #2dd4bf; }
+        .axis-box:nth-child(3)::after { background: #60a5fa; }
 
         .axis-box .label {
             font-size: 0.75em;
@@ -128,7 +138,7 @@
         .axis-box.gz .label { color: #f472b6; }
 
         .axis-box .value {
-            font-size: 1.8em;
+            font-size: 2em;
             font-weight: 700;
             color: #f1f5f9;
             font-variant-numeric: tabular-nums;
@@ -188,6 +198,8 @@
             border-radius: 8px;
             padding: 12px 10px;
             text-align: center;
+            position: relative;
+            overflow: hidden;
         }
 
         .angle-box .label {
@@ -199,10 +211,22 @@
         }
 
         .angle-box .value {
-            font-size: 1.4em;
+            font-size: 1.5em;
             font-weight: 700;
             font-variant-numeric: tabular-nums;
         }
+
+        .angle-box::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+        }
+        .angle-box:nth-child(1)::after { background: #f87171; }
+        .angle-box:nth-child(2)::after { background: #2dd4bf; }
+        .angle-box:nth-child(3)::after { background: #60a5fa; }
 
         .angle-box.pitch .value { color: #f87171; }
         .angle-box.roll .value { color: #2dd4bf; }
@@ -260,7 +284,7 @@
             color: #e2e8f0;
             border: 1px solid #475569;
             padding: 8px 16px;
-            border-radius: 6px;
+            border-radius: 8px;
             cursor: pointer;
             font-size: 0.85em;
             font-weight: 500;
@@ -268,11 +292,13 @@
         }
 
         button:hover {
-            background: #475569;
-            border-color: #64748b;
+            filter: brightness(1.15);
+            transition: all 0.15s;
         }
 
-        button:active { transform: scale(0.97); }
+        button:active {
+            transform: scale(0.97);
+        }
 
         .btn-primary {
             background: #3b82f6;
@@ -402,7 +428,7 @@
             outline: none;
         }
 
-        .nl-input-row input:focus { border-color: #3b82f6; }
+        .nl-input-row input:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.15); }
 
         .nl-input-row button { white-space: nowrap; }
 
@@ -674,10 +700,11 @@
         /* ===== 页脚 ===== */
         .footer {
             text-align: center;
-            color: #475569;
+            color: #334155;
             font-size: 0.8em;
             padding: 16px;
             grid-column: 1 / -1;
+            border-top: 1px solid #1e293b;
         }
 
         /* ===== 滚动条 ===== */
@@ -1562,6 +1589,367 @@
             border-radius: 8px; background: #78350f; color: #fcd34d;
             font-size: 0.8em; font-weight: 600;
         }
+
+        /* ===== 改造：主监控区 Hero Section ===== */
+        .hero-section {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr 0.8fr;
+            gap: 20px;
+            padding: 20px 16px 0;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .hero-card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+        }
+
+        .hero-card.hero-attitude::before { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+        .hero-card.hero-imu::before { background: linear-gradient(90deg, #f87171, #2dd4bf, #60a5fa); }
+        .hero-card.hero-stats::before { background: linear-gradient(90deg, #6ee7b7, #3b82f6); }
+
+        .hero-card:hover {
+            border-color: #334155;
+        }
+
+        .hero-attitude .attitude-3d-container {
+            height: 260px;
+        }
+
+        .hero-stats .stats-grid {
+            gap: 12px;
+        }
+
+        .hero-stats .controls {
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid #334155;
+        }
+
+        .hero-stats .controls button {
+            width: 100%;
+        }
+        .hero-stats .controls button + button {
+            margin-top: 8px;
+        }
+
+        /* ===== 改造：可折叠图表区 ===== */
+        .chart-section {
+            max-width: 1600px;
+            margin: 16px auto 0;
+            padding: 0 16px;
+        }
+
+        .chart-card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .chart-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .chart-header:hover {
+            background: rgba(255,255,255,0.02);
+        }
+
+        .chart-header .card-title {
+            margin-bottom: 0;
+        }
+
+        .chart-collapse-icon {
+            color: #64748b;
+            font-size: 0.85em;
+            transition: transform 0.2s;
+        }
+
+        .chart-card.collapsed .chart-collapse-icon {
+            transform: rotate(-90deg);
+        }
+
+        .chart-body {
+            padding: 0 20px 20px;
+            transition: max-height 0.3s ease, opacity 0.2s ease;
+            overflow: hidden;
+        }
+
+        .chart-card.collapsed .chart-body {
+            max-height: 0 !important;
+            padding-top: 0;
+            padding-bottom: 0;
+            opacity: 0;
+        }
+
+        /* ===== 改造：Tab 面板系统 ===== */
+        .tab-section {
+            max-width: 1600px;
+            margin: 16px auto 0;
+            padding: 0 16px;
+        }
+
+        .tab-nav {
+            display: flex;
+            gap: 0;
+            border-bottom: 1px solid #334155;
+            margin-bottom: 16px;
+            overflow-x: auto;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            border-bottom: 2px solid transparent;
+            color: #64748b;
+            padding: 12px 20px;
+            font-size: 0.88em;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.15s;
+            border-radius: 0;
+        }
+
+        .tab-btn:hover {
+            color: #94a3b8;
+            background: rgba(255,255,255,0.02);
+            border-color: transparent;
+        }
+
+        .tab-btn.active {
+            color: #e2e8f0;
+            border-bottom-color: #3b82f6;
+            background: none;
+        }
+
+        .tab-panel {
+            display: none;
+        }
+
+        .tab-panel.active {
+            display: block;
+            animation: tabFadeIn 0.2s ease;
+        }
+
+        @keyframes tabFadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .tab-panel .card {
+            margin-bottom: 16px;
+        }
+
+        .tab-panel .card:last-child {
+            margin-bottom: 0;
+        }
+
+        #tab-ops {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        #tab-ops .card {
+            margin-bottom: 0;
+        }
+        @media (max-width: 768px) {
+            #tab-ops {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ===== 改造：浮动 NL 助手 ===== */
+        .nl-float-btn {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: #3b82f6;
+            border: none;
+            color: white;
+            font-size: 1.5em;
+            cursor: pointer;
+            box-shadow: 0 4px 20px rgba(59, 130, 246, 0.4);
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .nl-float-btn:hover {
+            background: #2563eb;
+            transform: scale(1.08);
+        }
+
+        .nl-float-btn.open {
+            background: #64748b;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        .nl-float-panel {
+            position: fixed;
+            bottom: 90px;
+            right: 24px;
+            width: 420px;
+            max-height: 520px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 16px;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+            z-index: 199;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .nl-float-panel.open {
+            display: flex;
+            animation: panelSlideUp 0.25s ease;
+        }
+
+        @keyframes panelSlideUp {
+            from { opacity: 0; transform: translateY(12px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .nl-float-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .nl-float-header .card-title {
+            margin-bottom: 0;
+        }
+
+        .nl-float-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .nl-float-body .nl-chat-box {
+            flex: 1;
+            max-height: none;
+            min-height: 120px;
+        }
+
+        .nl-float-footer {
+            padding: 12px 16px;
+            border-top: 1px solid #334155;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .nl-float-footer .nl-input-row {
+            margin-bottom: 0;
+        }
+
+        .nl-float-footer .nl-examples {
+            gap: 4px;
+        }
+
+        .nl-float-footer .voice-section {
+            margin-top: 0;
+            padding-top: 8px;
+        }
+
+        @media (max-width: 768px) {
+            .hero-section {
+                grid-template-columns: 1fr;
+            }
+            .nl-float-panel {
+                width: calc(100vw - 32px);
+                right: 16px;
+                bottom: 84px;
+            }
+            .topbar-device-time { display: none; }
+            .topbar-actions button { padding: 6px 10px; font-size: 0.75em; }
+            .hero-attitude .attitude-3d-container { height: 200px; }
+            .axis-box .value { font-size: 1.5em; }
+        }
+
+        @media (min-width: 769px) and (max-width: 1200px) {
+            .hero-section {
+                grid-template-columns: 1fr 1fr;
+            }
+            .hero-card.hero-stats {
+                grid-column: 1 / -1;
+            }
+            .nl-float-panel {
+                width: 380px;
+            }
+        }
+
+        /* ===== 改造：顶栏增强 ===== */
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .topbar-actions button {
+            padding: 6px 12px;
+            font-size: 0.8em;
+        }
+
+        .topbar-device-time {
+            font-size: 0.85em;
+            color: #64748b;
+            font-variant-numeric: tabular-nums;
+            background: #0f172a;
+            border-radius: 20px;
+            padding: 4px 12px;
+        }
+
+        /* ===== 页面加载动画 ===== */
+        .hero-card:nth-child(1) { animation: fadeInUp 0.4s ease 0.05s both; }
+        .hero-card:nth-child(2) { animation: fadeInUp 0.4s ease 0.1s both; }
+        .hero-card:nth-child(3) { animation: fadeInUp 0.4s ease 0.15s both; }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ===== 数据更新闪烁 ===== */
+        @keyframes dataFlash {
+            0% { color: #f1f5f9; }
+            30% { color: #60a5fa; }
+            100% { color: #f1f5f9; }
+        }
+        .value.updated {
+            animation: dataFlash 0.6s ease;
+        }
     </style>
 </head>
 <body>
@@ -1569,322 +1957,317 @@
     <div class="topbar">
         <div class="topbar-title">ESP32-S3 IMU 实时监控</div>
         <div class="topbar-right">
-            <!-- 第 14 周：两个独立维度。
-                 #status      = 页面 ↔ 服务端 是否连通（服务端在不在）
-                 #delivery-status = 设备观测是否已落库（远端收没收到）
-                 前者在线不代表后者已收到，所以必须分开显示。 -->
+            <span class="topbar-device-time" id="device-time"></span>
+            <!-- 第 14 周：两个独立维度。 -->
             <span id="status" class="status disconnected"><span class="status-dot"></span>页面未连通</span>
             <span id="delivery-status" class="status disconnected"><span class="status-dot"></span>送达状态未知</span>
+            <div class="topbar-actions">
+                <button class="btn-primary" id="btn-collect" onclick="collectOnce()">采集一次</button>
+                <button onclick="refreshHistory()">刷新数据</button>
+            </div>
         </div>
     </div>
 
-    <!-- 主仪表盘 -->
-    <div class="dashboard">
-        <!-- 第 10 周：多来源状态页（独立来源、观测/接收时间、数据年龄） -->
-        <section class="sources-section card" id="sources">
-            <div class="sources-head">
-                <div class="card-title" style="margin-bottom:0;">
-                    <span class="icon">🛰️</span> 来源状态与数据年龄
-                </div>
-                <div class="sources-sub">
-                    年龄按服务端时间计算；链路在线 ≠ 数据新鲜；定位模块未配置，不做补造。
-                </div>
-            </div>
-            <div class="sources-grid" id="sources-grid">
-                <div class="empty-text">正在读取来源状态...</div>
-            </div>
-            <div class="source-comparisons" id="source-comparisons"></div>
-        </section>
-
-        <!-- 第 14 周：送达状态。本地已保存 ≠ 远端已收到，两个口径同时说清楚 -->
-        <section class="delivery-section card" id="delivery">
-            <div class="delivery-head">
-                <div class="card-title" style="margin-bottom:0;">
-                    <span class="icon">📦</span> 送达状态与断网补传
-                </div>
-                <div class="delivery-sub">
-                    设备上报的本地缓存 + 服务端缺口账；"远端已收到"只认可 2xx 落库，缓存溢出与丢失一律显式列出。
-                </div>
-            </div>
-            <div class="delivery-grid" id="delivery-grid">
-                <div class="empty-text">正在读取送达状态...</div>
-            </div>
-            <div id="delivery-gaps"></div>
-            <div class="policy-list" id="delivery-policy"></div>
-        </section>
-
-        <!-- 第 15 周：异常数据统计（重复、乱序、过期命令） -->
-        <section class="card" id="anomaly">
-            <div class="context-head">
-                <div class="card-title" style="margin-bottom:0;">
-                    <span class="icon">⚠️</span> 异常数据统计
-                </div>
-                <div class="context-sub">
-                    重复数据、乱序到达与过期命令的累计计数；用于验证去重、乱序检测与命令有效期机制。
-                </div>
-            </div>
-            <div class="delivery-grid" id="anomaly-grid">
-                <div class="empty-text">正在读取异常统计...</div>
-            </div>
-        </section>
-
-        <!-- 第 16 周：可用性测试记录与指标面板 -->
-        <section class="card" id="usability-test">
-            <div class="context-head">
-                <div class="card-title" style="margin-bottom:0;">
-                    <span class="icon">📋</span> 可用性测试（第 16 周）
-                </div>
-                <div class="context-sub">
-                    两轮任务测试：记录每次场景执行的成功/失败、耗时与错误类型；
-                    自动计算完成率与两轮对比，生成问题—证据—修改建议对应表。
-                </div>
-            </div>
-
-            <!-- 记录表单 -->
-            <div class="test-form">
-                <div class="test-form-row">
-                    <label>轮次</label>
-                    <select id="test-round">
-                        <option value="1">第 1 轮（基线）</option>
-                        <option value="2">第 2 轮（对照）</option>
-                    </select>
-                    <label>参与者</label>
-                    <input id="test-participant" type="text" placeholder="P01" maxlength="32">
-                    <label>场景</label>
-                    <select id="test-scenario">
-                        <option value="S1">S1 查看 IMU 数据</option>
-                        <option value="S2">S2 下发采集命令</option>
-                        <option value="S3">S3 断网再恢复</option>
-                        <option value="S4">S4 触发重复数据</option>
-                        <option value="S5">S5 下发过期命令</option>
-                    </select>
-                </div>
-                <div class="test-form-row">
-                    <label>结果</label>
-                    <label class="test-radio"><input type="radio" name="test-success" value="1" checked> 成功</label>
-                    <label class="test-radio"><input type="radio" name="test-success" value="0"> 失败</label>
-                    <label>耗时(秒)</label>
-                    <input id="test-duration" type="number" min="0" placeholder="12">
-                    <label>错误类型</label>
-                    <select id="test-error-type">
-                        <option value="">—</option>
-                        <option value="misunderstand">误解</option>
-                        <option value="timeout">超时</option>
-                        <option value="wrong_op">误操作</option>
-                        <option value="other">其他</option>
-                    </select>
-                </div>
-                <div class="test-form-row">
-                    <label>备注</label>
-                    <input id="test-note" type="text" placeholder="观察备注（可选）" maxlength="200">
-                    <button class="btn-primary" onclick="submitTestRecord()">提交记录</button>
-                </div>
-            </div>
-            <div id="test-msg" class="test-msg"></div>
-
-            <!-- 指标面板 -->
-            <div class="test-metrics">
-                <div class="test-metrics-head">
-                    <span class="card-title" style="margin-bottom:0;">本轮指标</span>
-                    <div class="test-round-tabs">
-                        <button class="test-tab active" data-round="1" onclick="switchTestRound(1)">第 1 轮</button>
-                        <button class="test-tab" data-round="2" onclick="switchTestRound(2)">第 2 轮</button>
+    <!-- 主监控区 Hero Section -->
+    <div class="hero-section">
+        <!-- 左栏：3D 姿态 -->
+        <div class="hero-card hero-attitude">
+            <div class="card-title"><span class="icon">🧊</span> 3D 设备空间姿态<span class="derived-note">由加速度估算，yaw 会漂移</span></div>
+            <div class="attitude-display">
+                <div class="attitude-3d-container" id="attitude-3d"></div>
+                <div class="attitude-angles">
+                    <div class="angle-box pitch">
+                        <div class="label">俯仰 Pitch</div>
+                        <div class="value" id="pitch-value">0.0°</div>
+                    </div>
+                    <div class="angle-box roll">
+                        <div class="label">横滚 Roll</div>
+                        <div class="value" id="roll-value">0.0°</div>
+                    </div>
+                    <div class="angle-box yaw">
+                        <div class="label">航向 Yaw</div>
+                        <div class="value" id="yaw-value">0.0°</div>
                     </div>
                 </div>
-                <div class="delivery-grid" id="test-metrics-grid">
-                    <div class="empty-text">暂无测试数据</div>
+            </div>
+        </div>
+        <!-- 中栏：加速度实测 + 角速度估算 -->
+        <div class="hero-card hero-imu">
+            <div class="card-title"><span class="icon">📊</span> 传感器数据（加速度实测 / 角速度估算）</div>
+            <div id="imu-not-current" class="data-banner" style="display:none;"></div>
+            <div class="axis-section-title">加速度 (m/s²)<span class="derived-note">QMA7981 实测</span></div>
+            <div class="axis-display">
+                <div class="axis-box ax">
+                    <div class="label">Acc X</div>
+                    <div class="value" id="ax-value">0.0000</div>
+                </div>
+                <div class="axis-box ay">
+                    <div class="label">Acc Y</div>
+                    <div class="value" id="ay-value">0.0000</div>
+                </div>
+                <div class="axis-box az">
+                    <div class="label">Acc Z</div>
+                    <div class="value" id="az-value">0.0000</div>
                 </div>
             </div>
+            <div class="axis-section-title" style="margin-top:12px;">陀螺仪 (°/s)<span class="derived-note">估算，非传感器观测</span></div>
+            <div class="axis-display">
+                <div class="axis-box gx">
+                    <div class="label">Gyro X</div>
+                    <div class="value" id="gx-value">0.0000</div>
+                </div>
+                <div class="axis-box gy">
+                    <div class="label">Gyro Y</div>
+                    <div class="value" id="gy-value">0.0000</div>
+                </div>
+                <div class="axis-box gz">
+                    <div class="label">Gyro Z</div>
+                    <div class="value" id="gz-value">0.0000</div>
+                </div>
+            </div>
+            <div class="update-time">更新: <span id="update-time">--</span></div>
+            <!-- 第 14 周：最新一条若是补传数据，必须在此声明，不能当实时值展示 -->
+            <div class="replay-flag" id="replay-flag"></div>
+        </div>
+        <!-- 右栏：统计 + 控制 -->
+        <div class="hero-card hero-stats">
+            <div class="card-title"><span class="icon">📈</span> 统计</div>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <span class="label">总记录数</span>
+                    <span class="value" id="total-records">0</span>
+                </div>
+                <div class="stat-box">
+                    <span class="label">最新记录</span>
+                    <span class="value" id="latest-time" style="font-size:0.9em;">--</span>
+                </div>
+                <div class="stat-box">
+                    <span class="label">采样率</span>
+                    <span class="value" id="sample-rate">0 <small style="font-size:0.6em;color:#64748b;">Hz</small></span>
+                </div>
+            </div>
+            <div class="controls">
+                <button onclick="toggleAutoRefresh()"><span id="refreshBtn">停止刷新</span></button>
+                <button onclick="clearChart()">清空图表</button>
+            </div>
+        </div>
+    </div>
 
-            <!-- 两轮对比表 -->
-            <div class="test-compare">
-                <div class="card-title" style="margin-bottom:12px;">
-                    <span class="icon">📊</span> 两轮对比（按场景）
-                </div>
-                <div id="test-compare-table">
-                    <div class="empty-text">暂无对比数据</div>
-                </div>
+    <!-- 可折叠历史趋势 -->
+    <div class="chart-section">
+        <div class="chart-card" id="chart-card">
+            <div class="chart-header" onclick="toggleChart()">
+                <div class="card-title"><span class="icon">📈</span> 历史趋势</div>
+                <span class="chart-collapse-icon">▼</span>
             </div>
-        </section>
-
-        <!-- 第 11 周：根据多源证据回答 + 追问（事实 / 待确认 / 三层对照） -->
-        <section class="context-section card" id="context">
-            <div class="context-head">
-                <div class="card-title" style="margin-bottom:0;">
-                    <span class="icon">🧭</span> 上下文解释与追问
-                </div>
-                <div class="context-sub">
-                    只回答证据能支撑的内容；定位缺失不补造；遮挡不等于危险；一次至多一条追问。
-                </div>
-            </div>
-            <div class="context-presets">
-                <button onclick="askContext('我现在在动吗？')">我在动吗</button>
-                <button onclick="askContext('我现在在哪？')">我在哪</button>
-                <button onclick="askContext('最近画面是什么？')">最近画面</button>
-                <button onclick="askContext('现在安全吗？')">安全吗</button>
-                <button onclick="askContext('你现在知道什么？')">你知道什么</button>
-            </div>
-            <div class="context-input-row">
-                <input id="context-input" type="text" maxlength="200"
-                       placeholder="例如：我在动吗 / 最近画面是什么 / 我现在在哪"
-                       onkeydown="if(event.key==='Enter')askContextFromInput()">
-                <button class="btn-primary" onclick="askContextFromInput()">解释</button>
-            </div>
-            <div id="context-answer" class="context-answer">
-                <div class="empty-text">还没有上下文解释；点击上面的问题开始。</div>
-            </div>
-        </section>
-
-        <!-- 第 12 周：用户纠错影响后续提醒（可查看、可撤回的本轮偏好 + 配置版本回退） -->
-        <section class="context-section card" id="preferences">
-            <div class="context-head">
-                <div class="card-title" style="margin-bottom:0;">
-                    <span class="icon">🔕</span> 提醒偏好与配置版本
-                </div>
-                <div class="context-sub">
-                    反馈只落成有限几种偏好（本轮 / 该类原因 / 这条事件 / 这张图 / 稍后）；
-                    单条可撤回，配置历史只追加不删除，回退＝按旧快照生效并生成新版本。
-                </div>
-            </div>
-            <div class="pref-status" id="pref-status">
-                <span>正在读取提醒偏好…</span>
-            </div>
-            <div class="pref-actions">
-                <button onclick="clearSessionPrefs()">清除本轮偏好</button>
-                <button onclick="restoreDefaultPrefs()">恢复默认提醒</button>
-                <button onclick="refreshPreferences()">刷新</button>
-            </div>
-            <div class="pref-msg" id="pref-msg"></div>
-            <div class="pref-section-title">当前生效的偏好（每一条都可以单独撤回）</div>
-            <div class="pref-list" id="pref-list">
-                <div class="ctx-pending ctx-hint">当前没有任何显式偏好，提醒按默认策略执行。</div>
-            </div>
-            <div class="pref-section-title">前后对照：观测到的事件 vs 真正打扰的次数</div>
-            <div class="pref-stats" id="pref-stats"></div>
-            <div class="pref-versions">
-                <div class="pref-section-title" style="margin-top:0;">配置版本记录（append-only，可回退）</div>
-                <div id="pref-version-list"></div>
-            </div>
-        </section>
-
-        <!-- 第 13 周：运行位置与联网能力（设备/边缘/云端 + 外网判定 + 最近路由） -->
-        <section class="cap-section card" id="capabilities">
-            <div class="cap-head">
-                <div>
-                    <div class="card-title" style="margin-bottom:4px;">
-                        <span class="icon">🌐</span> 运行位置与联网能力（第 13 周）
-                    </div>
-                    <div class="context-sub">
-                        每条能力标注运行位置（device/edge/cloud）与外网依赖；断网时本地能力始终可用，云端能力按降级策略回退。
-                    </div>
-                </div>
-                <div class="cap-mode-btns" id="cap-mode-btns">
-                    <button data-mode="auto">自动探测</button>
-                    <button data-mode="on">强制在线</button>
-                    <button data-mode="off">强制离线</button>
-                </div>
-            </div>
-            <div class="cap-net-status" id="cap-net-status">
-                <span>正在读取外网状态…</span>
-            </div>
-            <div class="cap-grid" id="cap-grid">
-                <div class="empty-text">正在读取能力清单…</div>
-            </div>
-            <div class="pref-section-title">最近实际路由记录（append-only，最新在前）</div>
-            <div class="cap-records" id="cap-records">
-                <div class="empty-text">还没有路由记录。</div>
-            </div>
-        </section>
-
-        <!-- 左列 -->
-        <div class="col-left">
-            <!-- 六轴实时数据 -->
-            <div class="card">
-                <div class="card-title"><span class="icon">📊</span> 六轴传感器 (Acc / Gyro)</div>
-                <div id="imu-not-current" class="data-banner" style="display:none;"></div>
-                <div class="axis-section-title">加速度 (m/s²)</div>
-                <div class="axis-display">
-                    <div class="axis-box ax">
-                        <div class="label">Acc X</div>
-                        <div class="value" id="ax-value">0.0000</div>
-                    </div>
-                    <div class="axis-box ay">
-                        <div class="label">Acc Y</div>
-                        <div class="value" id="ay-value">0.0000</div>
-                    </div>
-                    <div class="axis-box az">
-                        <div class="label">Acc Z</div>
-                        <div class="value" id="az-value">0.0000</div>
-                    </div>
-                </div>
-                <div class="axis-section-title" style="margin-top:12px;">陀螺仪 (°/s)<span class="derived-note">估算，非传感器观测</span></div>
-                <div class="axis-display">
-                    <div class="axis-box gx">
-                        <div class="label">Gyro X</div>
-                        <div class="value" id="gx-value">0.0000</div>
-                    </div>
-                    <div class="axis-box gy">
-                        <div class="label">Gyro Y</div>
-                        <div class="value" id="gy-value">0.0000</div>
-                    </div>
-                    <div class="axis-box gz">
-                        <div class="label">Gyro Z</div>
-                        <div class="value" id="gz-value">0.0000</div>
-                    </div>
-                </div>
-                <div class="update-time">更新: <span id="update-time">--</span></div>
-                <!-- 第 14 周：最新一条若是补传数据，必须在此声明，不能当实时值展示 -->
-                <div class="replay-flag" id="replay-flag"></div>
-            </div>
-
-            <!-- 图表 -->
-            <div class="card">
-                <div class="card-title"><span class="icon"></span> 历史趋势</div>
+            <div class="chart-body">
                 <div class="chart-container">
                     <canvas id="imuChart"></canvas>
                 </div>
             </div>
+        </div>
+    </div>
 
-            <!-- 自然语言助手 -->
-            <div class="card nl-full">
-                <div class="card-title"><span class="icon">🤖</span> 自然语言助手</div>
-                <div class="nl-chat-container">
-                    <div class="nl-chat-box" id="nl-chat-box">
-                        <div class="nl-message assistant">
-                            你好！我可以帮你查询传感器数据或请求重新采集。
-                            <div class="meta">来源：系统 | 状态：就绪</div>
-                        </div>
-                    </div>
-                    <div class="nl-input-row">
-                        <input type="text" id="nl-input" placeholder="输入请求，如：查看上次数据 / 重新采集一次" onkeydown="if(event.key==='Enter')sendNlQuery()">
-                        <button class="btn-primary" onclick="sendNlQuery()">发送</button>
-                    </div>
-                    <div class="nl-examples">
-                        <button onclick="quickNl('查看上次数据')">查看上次数据</button>
-                        <button onclick="quickNl('重新采集一次')">重新采集一次</button>
-                        <button onclick="quickNl('最近一次加速度是多少')">最近加速度</button>
-                        <button onclick="quickNl('我在动吗？')">我在动吗</button>
-                        <button onclick="quickNl('今天天气如何')">越界测试</button>
-                    </div>
+    <!-- Tab 面板系统 -->
+    <div class="tab-section">
+        <div class="tab-nav">
+            <button class="tab-btn active" data-tab="tab-sources" onclick="switchTab('tab-sources')">🛰️ 数据源</button>
+            <button class="tab-btn" data-tab="tab-diag" onclick="switchTab('tab-diag')">🔧 诊断</button>
+            <button class="tab-btn" data-tab="tab-ai" onclick="switchTab('tab-ai')">🧠 智能助手</button>
+            <button class="tab-btn" data-tab="tab-ops" onclick="switchTab('tab-ops')">⚙️ 运维</button>
+        </div>
 
-                    <!-- 语音输入（第 5/6 周任务：澄清与停止） -->
-                    <div class="voice-section">
-                        <button class="voice-btn" id="voice-btn" title="点击开始语音识别">🎙️</button>
-                        <button class="stop-btn" id="stop-audio-btn" title="停止播放">⏹️</button>
-                        <div class="voice-status" id="voice-status">
-                            <span>点击麦克风开始语音输入</span>
-                        </div>
+        <!-- Tab 1: 数据源 -->
+        <div class="tab-panel active" id="tab-sources">
+            <!-- 第 10 周：多来源状态页（独立来源、观测/接收时间、数据年龄） -->
+            <section class="sources-section card" id="sources">
+                <div class="sources-head">
+                    <div class="card-title" style="margin-bottom:0;">
+                        <span class="icon">🛰️</span> 来源状态与数据年龄
+                    </div>
+                    <div class="sources-sub">
+                        年龄按服务端时间计算；链路在线 ≠ 数据新鲜；定位模块未配置，不做补造。
                     </div>
                 </div>
-            </div>
-
-            <!-- 求助请求 -->
-            <div class="card nl-full">
-                <div class="card-title"><span class="icon">🆘</span> 求助请求</div>
-                <div id="help-list">
-                    <div class="empty-text">暂无求助请求</div>
+                <div class="sources-grid" id="sources-grid">
+                    <div class="empty-text">正在读取来源状态...</div>
                 </div>
-            </div>
+                <div class="source-comparisons" id="source-comparisons"></div>
+            </section>
+
+            <!-- 第 14 周：送达状态。本地已保存 ≠ 远端已收到，两个口径同时说清楚 -->
+            <section class="delivery-section card" id="delivery">
+                <div class="delivery-head">
+                    <div class="card-title" style="margin-bottom:0;">
+                        <span class="icon">📦</span> 送达状态与断网补传
+                    </div>
+                    <div class="delivery-sub">
+                        设备上报的本地缓存 + 服务端缺口账；"远端已收到"只认可 2xx 落库，缓存溢出与丢失一律显式列出。
+                    </div>
+                </div>
+                <div class="delivery-grid" id="delivery-grid">
+                    <div class="empty-text">正在读取送达状态...</div>
+                </div>
+                <div id="delivery-gaps"></div>
+                <div class="policy-list" id="delivery-policy"></div>
+            </section>
+
+            <!-- 第 15 周：异常数据统计（重复、乱序、过期命令） -->
+            <section class="card" id="anomaly">
+                <div class="context-head">
+                    <div class="card-title" style="margin-bottom:0;">
+                        <span class="icon">⚠️</span> 异常数据统计
+                    </div>
+                    <div class="context-sub">
+                        重复数据、乱序到达与过期命令的累计计数；乱序只统计实时流，断网补传的晚到单列，用于验证去重、乱序检测与命令有效期机制。
+                    </div>
+                </div>
+                <div class="delivery-grid" id="anomaly-grid">
+                    <div class="empty-text">正在读取异常统计...</div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Tab 2: 诊断 -->
+        <div class="tab-panel" id="tab-diag">
+            <!-- 第 16 周：可用性测试记录与指标面板 -->
+            <section class="card" id="usability-test">
+                <div class="context-head">
+                    <div class="card-title" style="margin-bottom:0;">
+                        <span class="icon">📋</span> 可用性测试（第 16 周）
+                    </div>
+                    <div class="context-sub">
+                        两轮任务测试：记录每次场景执行的成功/失败、耗时与错误类型；
+                        自动计算完成率与两轮对比，生成问题—证据—修改建议对应表。
+                    </div>
+                </div>
+
+                <!-- 记录表单 -->
+                <div class="test-form">
+                    <div class="test-form-row">
+                        <label>轮次</label>
+                        <select id="test-round">
+                            <option value="1">第 1 轮（基线）</option>
+                            <option value="2">第 2 轮（对照）</option>
+                        </select>
+                        <label>参与者</label>
+                        <input id="test-participant" type="text" placeholder="P01" maxlength="32">
+                        <label>场景</label>
+                        <select id="test-scenario">
+                            <option value="S1">S1 查看 IMU 数据</option>
+                            <option value="S2">S2 下发采集命令</option>
+                            <option value="S3">S3 断网再恢复</option>
+                            <option value="S4">S4 触发重复数据</option>
+                            <option value="S5">S5 下发过期命令</option>
+                        </select>
+                    </div>
+                    <div class="test-form-row">
+                        <label>结果</label>
+                        <label class="test-radio"><input type="radio" name="test-success" value="1" checked> 成功</label>
+                        <label class="test-radio"><input type="radio" name="test-success" value="0"> 失败</label>
+                        <label>耗时(秒)</label>
+                        <input id="test-duration" type="number" min="0" placeholder="12">
+                        <label>错误类型</label>
+                        <select id="test-error-type">
+                            <option value="">—</option>
+                            <option value="misunderstand">误解</option>
+                            <option value="timeout">超时</option>
+                            <option value="wrong_op">误操作</option>
+                            <option value="other">其他</option>
+                        </select>
+                    </div>
+                    <div class="test-form-row">
+                        <label>备注</label>
+                        <input id="test-note" type="text" placeholder="观察备注（可选）" maxlength="200">
+                        <button class="btn-primary" onclick="submitTestRecord()">提交记录</button>
+                    </div>
+                </div>
+                <div id="test-msg" class="test-msg"></div>
+
+                <!-- 指标面板 -->
+                <div class="test-metrics">
+                    <div class="test-metrics-head">
+                        <span class="card-title" style="margin-bottom:0;">本轮指标</span>
+                        <div class="test-round-tabs">
+                            <button class="test-tab active" data-round="1" onclick="switchTestRound(1)">第 1 轮</button>
+                            <button class="test-tab" data-round="2" onclick="switchTestRound(2)">第 2 轮</button>
+                        </div>
+                    </div>
+                    <div class="delivery-grid" id="test-metrics-grid">
+                        <div class="empty-text">暂无测试数据</div>
+                    </div>
+                </div>
+
+                <!-- 两轮对比表 -->
+                <div class="test-compare">
+                    <div class="card-title" style="margin-bottom:12px;">
+                        <span class="icon">📊</span> 两轮对比（按场景）
+                    </div>
+                    <div id="test-compare-table">
+                        <div class="empty-text">暂无对比数据</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 第 13 周：运行位置与联网能力（设备/边缘/云端 + 外网判定 + 最近路由） -->
+            <section class="cap-section card" id="capabilities">
+                <div class="cap-head">
+                    <div>
+                        <div class="card-title" style="margin-bottom:4px;">
+                            <span class="icon">🌐</span> 运行位置与联网能力（第 13 周）
+                        </div>
+                        <div class="context-sub">
+                            每条能力标注运行位置（device/edge/cloud）与外网依赖；断网时本地能力始终可用，云端能力按降级策略回退。
+                        </div>
+                    </div>
+                    <div class="cap-mode-btns" id="cap-mode-btns">
+                        <button data-mode="auto">自动探测</button>
+                        <button data-mode="on">强制在线</button>
+                        <button data-mode="off">强制离线</button>
+                    </div>
+                </div>
+                <div class="cap-net-status" id="cap-net-status">
+                    <span>正在读取外网状态…</span>
+                </div>
+                <div class="cap-grid" id="cap-grid">
+                    <div class="empty-text">正在读取能力清单…</div>
+                </div>
+                <div class="pref-section-title">最近实际路由记录（append-only，最新在前）</div>
+                <div class="cap-records" id="cap-records">
+                    <div class="empty-text">还没有路由记录。</div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Tab 3: 智能助手 -->
+        <div class="tab-panel" id="tab-ai">
+            <!-- 第 11 周：根据多源证据回答 + 追问（事实 / 待确认 / 三层对照） -->
+            <section class="context-section card" id="context">
+                <div class="context-head">
+                    <div class="card-title" style="margin-bottom:0;">
+                        <span class="icon">🧭</span> 上下文解释与追问
+                    </div>
+                    <div class="context-sub">
+                        只回答证据能支撑的内容；定位缺失不补造；遮挡不等于危险；一次至多一条追问。
+                    </div>
+                </div>
+                <div class="context-presets">
+                    <button onclick="askContext('我现在在动吗？')">我在动吗</button>
+                    <button onclick="askContext('我现在在哪？')">我在哪</button>
+                    <button onclick="askContext('最近画面是什么？')">最近画面</button>
+                    <button onclick="askContext('现在安全吗？')">安全吗</button>
+                    <button onclick="askContext('你现在知道什么？')">你知道什么</button>
+                </div>
+                <div class="context-input-row">
+                    <input id="context-input" type="text" maxlength="200"
+                           placeholder="例如：我在动吗 / 最近画面是什么 / 我现在在哪"
+                           onkeydown="if(event.key==='Enter')askContextFromInput()">
+                    <button class="btn-primary" onclick="askContextFromInput()">解释</button>
+                </div>
+                <div id="context-answer" class="context-answer">
+                    <div class="empty-text">还没有上下文解释；点击上面的问题开始。</div>
+                </div>
+            </section>
 
             <!-- 环境图像（第 7 周按需采集 + 第 8 周视觉推理反馈） -->
             <div class="card nl-full">
@@ -1931,62 +2314,42 @@
                     <div id="samples-grid" class="samples-grid"></div>
                 </div>
             </div>
+
+            <!-- 第 12 周：用户纠错影响后续提醒（可查看、可撤回的本轮偏好 + 配置版本回退） -->
+            <section class="context-section card" id="preferences">
+                <div class="context-head">
+                    <div class="card-title" style="margin-bottom:0;">
+                        <span class="icon">🔕</span> 提醒偏好与配置版本
+                    </div>
+                    <div class="context-sub">
+                        反馈只落成有限几种偏好（本轮 / 该类原因 / 这条事件 / 这张图 / 稍后）；
+                        单条可撤回，配置历史只追加不删除，回退＝按旧快照生效并生成新版本。
+                    </div>
+                </div>
+                <div class="pref-status" id="pref-status">
+                    <span>正在读取提醒偏好…</span>
+                </div>
+                <div class="pref-actions">
+                    <button onclick="clearSessionPrefs()">清除本轮偏好</button>
+                    <button onclick="restoreDefaultPrefs()">恢复默认提醒</button>
+                    <button onclick="refreshPreferences()">刷新</button>
+                </div>
+                <div class="pref-msg" id="pref-msg"></div>
+                <div class="pref-section-title">当前生效的偏好（每一条都可以单独撤回）</div>
+                <div class="pref-list" id="pref-list">
+                    <div class="ctx-pending ctx-hint">当前没有任何显式偏好，提醒按默认策略执行。</div>
+                </div>
+                <div class="pref-section-title">前后对照：观测到的事件 vs 真正打扰的次数</div>
+                <div class="pref-stats" id="pref-stats"></div>
+                <div class="pref-versions">
+                    <div class="pref-section-title" style="margin-top:0;">配置版本记录（append-only，可回退）</div>
+                    <div id="pref-version-list"></div>
+                </div>
+            </section>
         </div>
 
-        <!-- 右列 -->
-        <div class="col-right">
-            <!-- 3D 姿态可视化 -->
-            <div class="card">
-                <div class="card-title"><span class="icon">🧊</span> 3D 设备空间姿态<span class="derived-note">由加速度估算，yaw 会漂移</span></div>
-                <div class="attitude-display">
-                    <div class="attitude-3d-container" id="attitude-3d"></div>
-                    <div class="attitude-angles">
-                        <div class="angle-box pitch">
-                            <div class="label">俯仰 Pitch</div>
-                            <div class="value" id="pitch-value">0.0°</div>
-                        </div>
-                        <div class="angle-box roll">
-                            <div class="label">横滚 Roll</div>
-                            <div class="value" id="roll-value">0.0°</div>
-                        </div>
-                        <div class="angle-box yaw">
-                            <div class="label">航向 Yaw</div>
-                            <div class="value" id="yaw-value">0.0°</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 控制 -->
-            <div class="card">
-                <div class="card-title"><span class="icon">🎛️</span> 控制</div>
-                <div class="controls">
-                    <button onclick="toggleAutoRefresh()"><span id="refreshBtn">自动刷新</span></button>
-                    <button class="btn-primary" onclick="collectOnce()">采集一次</button>
-                    <button onclick="refreshHistory()">刷新数据</button>
-                    <button onclick="clearChart()">清空图表</button>
-                </div>
-            </div>
-
-            <!-- 统计 -->
-            <div class="card">
-                <div class="card-title"><span class="icon">📈</span> 统计</div>
-                <div class="stats-grid">
-                    <div class="stat-box">
-                        <span class="label">总记录数</span>
-                        <span class="value" id="total-records">0</span>
-                    </div>
-                    <div class="stat-box">
-                        <span class="label">最新记录</span>
-                        <span class="value" id="latest-time" style="font-size:0.9em;">--</span>
-                    </div>
-                    <div class="stat-box">
-                        <span class="label">采样率</span>
-                        <span class="value" id="sample-rate">0 <small style="font-size:0.6em;color:#64748b;">Hz</small></span>
-                    </div>
-                </div>
-            </div>
-
+        <!-- Tab 4: 运维 -->
+        <div class="tab-panel" id="tab-ops">
             <!-- 采集任务 -->
             <div class="card">
                 <div class="card-title"><span class="icon"></span> 采集任务</div>
@@ -1994,10 +2357,55 @@
                     <div class="empty-text">暂无任务</div>
                 </div>
             </div>
-        </div>
 
-        <div class="footer">ESP32-S3-EYE IMU 数据采集系统 | QMA7981 加速度计</div>
+            <!-- 求助请求 -->
+            <div class="card nl-full">
+                <div class="card-title"><span class="icon">🆘</span> 求助请求</div>
+                <div id="help-list">
+                    <div class="empty-text">暂无求助请求</div>
+                </div>
+            </div>
+        </div>
     </div>
+
+    <!-- 浮动 NL 助手 -->
+    <button class="nl-float-btn" id="nl-float-btn" onclick="toggleNlPanel()">🤖</button>
+    <div class="nl-float-panel" id="nl-float-panel">
+        <div class="nl-float-header">
+            <div class="card-title"><span class="icon">🤖</span> 自然语言助手</div>
+            <button onclick="toggleNlPanel()" style="background:none;border:none;color:#94a3b8;font-size:1.2em;cursor:pointer;padding:4px;">✕</button>
+        </div>
+        <div class="nl-float-body">
+            <div class="nl-chat-box" id="nl-chat-box">
+                <div class="nl-message assistant">
+                    你好！我可以帮你查询传感器数据或请求重新采集。
+                    <div class="meta">来源：系统 | 状态：就绪</div>
+                </div>
+            </div>
+        </div>
+        <div class="nl-float-footer">
+            <div class="nl-input-row">
+                <input type="text" id="nl-input" placeholder="输入请求..." onkeydown="if(event.key==='Enter')sendNlQuery()">
+                <button class="btn-primary" onclick="sendNlQuery()">发送</button>
+            </div>
+            <div class="nl-examples">
+                <button onclick="quickNl('查看上次数据')">查看上次数据</button>
+                <button onclick="quickNl('重新采集一次')">重新采集一次</button>
+                <button onclick="quickNl('最近一次加速度是多少')">最近加速度</button>
+                <button onclick="quickNl('我在动吗？')">我在动吗</button>
+                <button onclick="quickNl('今天天气如何')">越界测试</button>
+            </div>
+            <div class="voice-section">
+                <button class="voice-btn" id="voice-btn" title="点击开始语音识别">🎙️</button>
+                <button class="stop-btn" id="stop-audio-btn" title="停止播放">⏹️</button>
+                <div class="voice-status" id="voice-status">
+                    <span>点击麦克风开始语音输入</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">ESP32-S3-EYE IMU 数据采集系统 | QMA7981 加速度计</div>
 
     <script>
         // 图表配置（暗色主题，六轴）
@@ -2110,7 +2518,9 @@
             return mesh;
         }
 
-        let autoRefresh = false;
+        // 六轴区默认自动刷新：此前 autoRefresh 初值为 false，页面加载只跑一次
+        // updateData()，必须手点"自动刷新"才开始轮询，导致六轴/姿态/曲线看起来是死的。
+        let autoRefresh = true;
         let refreshInterval = null;
         let dataCount = 0;
         let lastTimestamp = 0;
@@ -2484,13 +2894,21 @@
                     <div class="delivery-label">乱序到达</div>
                     <div class="delivery-big ${stats.out_of_order_records > 0 ? 'bad' : 'good'}">
                         ${esc(stats.out_of_order_records || 0)} 条</div>
-                    <div class="delivery-note">observed_at 早于该设备最新一条</div>
+                    <div class="delivery-note">仅实时流：observed_at 早于该设备最新一条</div>
                 </div>
                 <div class="delivery-card">
                     <div class="delivery-label">过期命令</div>
                     <div class="delivery-big ${stats.expired_commands > 0 ? 'bad' : 'good'}">
                         ${esc(stats.expired_commands || 0)} 条</div>
                     <div class="delivery-note">超过 ttl_s 未执行的采集/图像任务</div>
+                </div>
+                <div class="delivery-card">
+                    <div class="delivery-label">补传迟到</div>
+                    <div class="delivery-big ${stats.late_replay_records > 0 ? 'warn' : 'good'}">
+                        ${esc(stats.late_replay_records || 0)} 条</div>
+                    <div class="delivery-note">断网缓存恢复后补传，属预期迟到，不计异常${
+                        stats.late_replay_max_ms ? '；最大滞留 ' + esc(fmtAgeMs(stats.late_replay_max_ms)) : ''
+                    }</div>
                 </div>
             `;
         }
@@ -2815,6 +3233,11 @@
                     document.getElementById('gx-value').textContent = (data.gx || 0).toFixed(4);
                     document.getElementById('gy-value').textContent = (data.gy || 0).toFixed(4);
                     document.getElementById('gz-value').textContent = (data.gz || 0).toFixed(4);
+                    // Flash effect on data update
+                    ['ax-value','ay-value','az-value','gx-value','gy-value','gz-value'].forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) { el.classList.remove('updated'); void el.offsetWidth; el.classList.add('updated'); }
+                    });
                     // 更新姿态角
                     document.getElementById('pitch-value').textContent = (data.pitch || 0).toFixed(1) + '°';
                     document.getElementById('roll-value').textContent = (data.roll || 0).toFixed(1) + '°';
@@ -2879,8 +3302,13 @@
                     }
                     lastTimestamp = data.timestamp;
                     dataCount++;
+                } else if (response.status === 404) {
+                    // 服务端已连通，但数据库暂无采集记录：与“页面未连通”区分开
+                    document.getElementById('status').innerHTML = '<span class="status-dot"></span>已连通 · 暂无数据';
+                    document.getElementById('status').className = 'status connected';
                 } else {
-                    document.getElementById('status').innerHTML = '<span class="status-dot"></span>页面未连通';
+                    // 服务端返回错误（如 5xx）：页面可访问但接口失败
+                    document.getElementById('status').innerHTML = '<span class="status-dot"></span>服务端错误 ' + response.status;
                     document.getElementById('status').className = 'status disconnected';
                 }
             } catch (error) {
@@ -2926,6 +3354,8 @@
         window.attitudeMesh = initAttitude3D();
         updateData();
         updateStats();
+        // 与 autoRefresh=true 对应：加载即启动 1 秒轮询，否则按钮显示"停止刷新"但实际没在跑
+        refreshInterval = setInterval(() => { updateData(); updateStats(); }, 1000);
         updateTaskList();
         updateHelpList();
         loadSamplesCompare();   // 第 8 周：四类样例对照
@@ -2952,6 +3382,9 @@
 
         // 远程采集
         async function collectOnce() {
+            const btn = document.getElementById('btn-collect');
+            if (btn && btn.disabled) return;            // 防重复点击
+            if (btn) { btn.disabled = true; btn.dataset.prev = btn.textContent; btn.textContent = '采集任务进行中…'; }
             try {
                 const resp = await fetch('api/collect', {
                     method: 'POST',
@@ -2960,41 +3393,46 @@
                 });
                 if (resp.ok) {
                     const result = await resp.json();
-                    pollTaskStatus(result.request_id);
+                    await pollTaskStatus(result.request_id);
                 } else { alert('创建任务失败'); }
             } catch (e) { console.error('采集请求失败:', e); alert('网络错误'); }
+            finally { if (btn) { btn.disabled = false; btn.textContent = btn.dataset.prev || '采集一次'; } }
         }
 
         function pollTaskStatus(requestId) {
-            let attempts = 0;
-            const timer = setInterval(async () => {
-                attempts++;
-                try {
-                    const resp = await fetch(`api/collect/${requestId}`);
-                    if (resp.ok) {
-                        const task = await resp.json();
-                        updateTaskList();
-                        if (['completed', 'failed', 'timeout'].includes(task.status)) {
-                            clearInterval(timer);
-                            if (task.status === 'completed' && task.data) {
-                            chart.data.labels.push(new Date().toLocaleTimeString() + ' (采集)');
-                            chart.data.datasets[0].data.push(task.data.ax);
-                            chart.data.datasets[1].data.push(task.data.ay);
-                            chart.data.datasets[2].data.push(task.data.az);
-                            chart.data.datasets[3].data.push(task.data.gx || 0);
-                            chart.data.datasets[4].data.push(task.data.gy || 0);
-                            chart.data.datasets[5].data.push(task.data.gz || 0);
-                            if (chart.data.labels.length > 50) {
-                                chart.data.labels.shift();
-                                chart.data.datasets.forEach(ds => ds.data.shift());
+            return new Promise((resolve) => {
+                let attempts = 0;
+                const timer = setInterval(async () => {
+                    attempts++;
+                    try {
+                        const resp = await fetch(`api/collect/${requestId}`);
+                        if (resp.ok) {
+                            const task = await resp.json();
+                            updateTaskList();
+                            if (['completed', 'failed', 'timeout'].includes(task.status)) {
+                                clearInterval(timer);
+                                if (task.status === 'completed' && task.data) {
+                                chart.data.labels.push(new Date().toLocaleTimeString() + ' (采集)');
+                                chart.data.datasets[0].data.push(task.data.ax);
+                                chart.data.datasets[1].data.push(task.data.ay);
+                                chart.data.datasets[2].data.push(task.data.az);
+                                chart.data.datasets[3].data.push(task.data.gx || 0);
+                                chart.data.datasets[4].data.push(task.data.gy || 0);
+                                chart.data.datasets[5].data.push(task.data.gz || 0);
+                                if (chart.data.labels.length > 50) {
+                                    chart.data.labels.shift();
+                                    chart.data.datasets.forEach(ds => ds.data.shift());
+                                }
+                                chart.update();
                             }
-                            chart.update();
+                                resolve();
+                                return;
+                            }
                         }
-                        }
-                    }
-                } catch (e) { console.error('轮询失败:', e); }
-                if (attempts >= 20) clearInterval(timer);
-            }, 1000);
+                    } catch (e) { console.error('轮询失败:', e); }
+                    if (attempts >= 20) { clearInterval(timer); resolve(); }
+                }, 1000);
+            });
         }
 
         async function refreshHistory() { await updateData(); updateTaskList(); }
@@ -3955,6 +4393,8 @@
         let currentRequestId = null;  // 当前活跃请求 ID
         let isProcessing = false;     // 是否正在处理请求
         let queryStartTime = null;    // 查询开始时间（性能测量）
+        // 第 6 周：有限多轮会话标识（页面加载生成一次，服务端据此保留短期澄清上下文）
+        const SESSION_ID = 's' + Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
 
         // 生成请求 ID
         function generateRequestId() {
@@ -3993,6 +4433,7 @@
 
             // 生成新的请求 ID
             currentRequestId = generateRequestId();
+            const myReq = currentRequestId;   // 快照本次 id：迟到过滤与复位以此为准，避免误清新请求
             isProcessing = true;
             queryStartTime = performance.now();
 
@@ -4002,15 +4443,15 @@
                 const resp = await fetch('api/nl_query', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({text: text, request_id: currentRequestId})
+                    body: JSON.stringify({text: text, request_id: currentRequestId, session_id: SESSION_ID})
                 });
 
                 if (resp.ok) {
                     const result = await resp.json();
 
-                    // 迟到结果过滤
-                    if (result.request_id !== currentRequestId) {
-                        console.log('丢弃迟到结果:', result.request_id, '当前:', currentRequestId);
+                    // 迟到结果过滤（与本次快照比较，而非可变全局）
+                    if (result.request_id !== myReq) {
+                        console.log('丢弃迟到结果:', result.request_id, '当前:', myReq);
                         return;
                     }
 
@@ -4077,8 +4518,11 @@
                 } else { const err = await resp.json(); addNlMessage(err.error || '请求失败', 'error'); }
             } catch (e) { console.error('NL 查询失败:', e); addNlMessage('网络错误', 'error'); }
             finally {
-                isProcessing = false;
-                currentRequestId = null;
+                // 仅当仍是本次请求时才复位，避免旧请求晚返回误清新请求状态
+                if (currentRequestId === myReq) {
+                    isProcessing = false;
+                    currentRequestId = null;
+                }
             }
         }
 
@@ -4255,6 +4699,7 @@
             }
 
             currentRequestId = generateRequestId();
+            const myReq = currentRequestId;   // 快照本次 id，供迟到过滤与复位判定
             isProcessing = true;
             queryStartTime = performance.now();
 
@@ -4262,14 +4707,14 @@
                 const resp = await fetch('api/nl_query', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({text: text, request_id: currentRequestId})
+                    body: JSON.stringify({text: text, request_id: currentRequestId, session_id: SESSION_ID})
                 });
 
                 if (resp.ok) {
                     const result = await resp.json();
 
-                    if (result.request_id !== currentRequestId) {
-                        console.log('丢弃迟到结果:', result.request_id, '当前:', currentRequestId);
+                    if (result.request_id !== myReq) {
+                        console.log('丢弃迟到结果:', result.request_id, '当前:', myReq);
                         return;
                     }
 
@@ -4326,8 +4771,11 @@
                 setVoiceStage('error', '网络错误');
                 addNlMessage('网络错误，请检查连接', 'error');
             } finally {
-                isProcessing = false;
-                currentRequestId = null;
+                // 仅当仍是本次请求时才复位，避免旧请求晚返回误清新请求状态
+                if (currentRequestId === myReq) {
+                    isProcessing = false;
+                    currentRequestId = null;
+                }
             }
         }
 
@@ -4389,6 +4837,42 @@
         if (stopBtn) {
             stopBtn.addEventListener('click', stopAudioPlayback);
         }
+
+        // ==================== 改造：Tab 切换 ====================
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            document.querySelector(`.tab-btn[data-tab="${tabId}"]`).classList.add('active');
+        }
+
+        // ==================== 改造：图表折叠 ====================
+        function toggleChart() {
+            document.getElementById('chart-card').classList.toggle('collapsed');
+        }
+
+        // ==================== 改造：浮动 NL 助手 ====================
+        function toggleNlPanel() {
+            const panel = document.getElementById('nl-float-panel');
+            const btn = document.getElementById('nl-float-btn');
+            panel.classList.toggle('open');
+            btn.classList.toggle('open');
+            if (panel.classList.contains('open')) {
+                btn.textContent = '✕';
+            } else {
+                btn.textContent = '🤖';
+            }
+        }
+
+        // ==================== 改造：顶栏设备时间 ====================
+        function updateDeviceTime() {
+            const el = document.getElementById('device-time');
+            if (el) {
+                el.textContent = new Date().toLocaleTimeString('zh-CN', {hour12: false});
+            }
+        }
+        setInterval(updateDeviceTime, 1000);
+        updateDeviceTime();
     </script>
 </body>
 </html>

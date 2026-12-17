@@ -1,0 +1,585 @@
+{
+  "week": 15,
+  "title": "异常注入与容错验收",
+  "generated_at": 1797491791.891943,
+  "total": 24,
+  "pass": 24,
+  "fail": 0,
+  "cases": [
+    {
+      "case": "W15-01 imu_data 具备重复/乱序标记列",
+      "pass": true,
+      "detail": "列集合命中 duplicate/out_of_order",
+      "attribution": "server",
+      "recorded_at": 1797491791.5011032,
+      "columns": [
+        "age_basis",
+        "ax",
+        "ay",
+        "az",
+        "boot_id",
+        "created_at",
+        "device_id",
+        "duplicate",
+        "from_cache",
+        "gap_id",
+        "id",
+        "observed_at",
+        "observed_uptime_ms",
+        "out_of_order",
+        "provenance",
+        "queued_ms",
+        "received_at",
+        "request_id",
+        "send_uptime_ms",
+        "timestamp"
+      ]
+    },
+    {
+      "case": "W15-02 正常首条上报不误判",
+      "pass": true,
+      "detail": "首条 duplicate=0 out_of_order=0",
+      "attribution": "server",
+      "recorded_at": 1797491791.522233,
+      "response": {
+        "age_basis": "device_transit",
+        "data_id": 1,
+        "from_cache": false,
+        "message": "数据接收成功",
+        "observed_at": 1797491791.4921772,
+        "queued_ms": null,
+        "received_at": 1797491791.5121772,
+        "status": "success",
+        "timestamp": 1001
+      },
+      "row": {
+        "id": 1,
+        "timestamp": 1001.0,
+        "ax": 0.1,
+        "ay": 0.2,
+        "az": 0.98,
+        "request_id": null,
+        "created_at": "2026-12-17 07:16:31",
+        "observed_at": 1797491791.4921772,
+        "received_at": 1797491791.5121772,
+        "observed_uptime_ms": 500000,
+        "send_uptime_ms": 500020,
+        "boot_id": "1a2b3c4d",
+        "age_basis": "device_transit",
+        "provenance": "device",
+        "device_id": "esp32-s3-eye",
+        "duplicate": 0,
+        "out_of_order": 0,
+        "from_cache": 0,
+        "queued_ms": null,
+        "gap_id": null
+      }
+    },
+    {
+      "case": "W15-03 重发的同一条样本判为重复",
+      "pass": true,
+      "detail": "同 boot_id+同 observed_uptime_ms+同读数 → duplicate=1 (HTTP 201)",
+      "attribution": "server",
+      "recorded_at": 1797491791.534293,
+      "response": {
+        "age_basis": "device_transit",
+        "data_id": 2,
+        "from_cache": false,
+        "message": "数据接收成功",
+        "observed_at": 1797491791.222233,
+        "queued_ms": null,
+        "received_at": 1797491791.522233,
+        "status": "success",
+        "timestamp": 1002
+      },
+      "row": {
+        "id": 2,
+        "timestamp": 1002.0,
+        "observed_at": 1797491791.222233,
+        "observed_uptime_ms": 500000,
+        "duplicate": 1,
+        "out_of_order": 0
+      }
+    },
+    {
+      "case": "W15-04 重复计数计入异常统计且与库内一致",
+      "pass": true,
+      "detail": "stats=1 库内=1",
+      "attribution": "server",
+      "recorded_at": 1797491791.5352967,
+      "stats": {
+        "duplicate_records": 1,
+        "expired_commands": 0,
+        "late_replay_max_ms": null,
+        "late_replay_records": 0,
+        "out_of_order_records": 0
+      },
+      "db_duplicate": 1
+    },
+    {
+      "case": "W15-05 重复与乱序互斥（重发不被再判乱序）",
+      "pass": true,
+      "detail": "duplicate=1 out_of_order=0",
+      "attribution": "server",
+      "recorded_at": 1797491791.5352967,
+      "row": {
+        "id": 2,
+        "timestamp": 1002.0,
+        "ax": 0.1,
+        "ay": 0.2,
+        "az": 0.98,
+        "request_id": null,
+        "created_at": "2026-12-17 07:16:31",
+        "observed_at": 1797491791.222233,
+        "received_at": 1797491791.522233,
+        "observed_uptime_ms": 500000,
+        "send_uptime_ms": 500300,
+        "boot_id": "1a2b3c4d",
+        "age_basis": "device_transit",
+        "provenance": "device",
+        "device_id": "esp32-s3-eye",
+        "duplicate": 1,
+        "out_of_order": 0,
+        "from_cache": 0,
+        "queued_ms": null,
+        "gap_id": null
+      }
+    },
+    {
+      "case": "W15-06 同观测时刻但读数不同不判重复",
+      "pass": true,
+      "detail": "observed_uptime_ms 相同而 ax 改变 → 视为新样本，duplicate=0",
+      "attribution": "server",
+      "recorded_at": 1797491791.5470028,
+      "row": {
+        "timestamp": 1003.0,
+        "ax": 0.11,
+        "duplicate": 0,
+        "out_of_order": 0
+      },
+      "response": {
+        "age_basis": "device_transit",
+        "data_id": 3,
+        "from_cache": false,
+        "message": "数据接收成功",
+        "observed_at": 1797491791.4752967,
+        "queued_ms": null,
+        "received_at": 1797491791.5352967,
+        "status": "success",
+        "timestamp": 1003
+      }
+    },
+    {
+      "case": "W15-07 重启后同 uptime 同读数不误判为重复",
+      "pass": true,
+      "detail": "boot_id 1a2b3c4d→5e6f7a8b，uptime 与读数相同仍属新事件，duplicate=0",
+      "attribution": "server",
+      "recorded_at": 1797491791.5585825,
+      "row": {
+        "timestamp": 1004.0,
+        "boot_id": "5e6f7a8b",
+        "duplicate": 0
+      },
+      "response": {
+        "age_basis": "device_transit",
+        "data_id": 4,
+        "from_cache": false,
+        "message": "数据接收成功",
+        "observed_at": 1797491791.4870028,
+        "queued_ms": null,
+        "received_at": 1797491791.5470028,
+        "status": "success",
+        "timestamp": 1004
+      }
+    },
+    {
+      "case": "W15-08 实时流乱序仍落库并标 out_of_order=1",
+      "pass": true,
+      "detail": "观测时刻更早的实时样本落库（共 2 条）且 out_of_order=1",
+      "attribution": "server",
+      "recorded_at": 1797491791.5974388,
+      "response": {
+        "age_basis": "device_transit",
+        "data_id": 6,
+        "from_cache": false,
+        "message": "数据接收成功",
+        "observed_at": 1797491786.5818338,
+        "queued_ms": null,
+        "received_at": 1797491791.5818338,
+        "status": "success",
+        "timestamp": 2002
+      },
+      "rows": [
+        {
+          "timestamp": 2001.0,
+          "observed_at": 1797491791.5197084,
+          "duplicate": 0,
+          "out_of_order": 0
+        },
+        {
+          "timestamp": 2002.0,
+          "observed_at": 1797491786.5818338,
+          "duplicate": 0,
+          "out_of_order": 1
+        }
+      ]
+    },
+    {
+      "case": "W15-09 乱序计数计入异常统计且与库内一致",
+      "pass": true,
+      "detail": "stats=1 库内=1",
+      "attribution": "server",
+      "recorded_at": 1797491791.598437,
+      "stats": {
+        "duplicate_records": 0,
+        "expired_commands": 0,
+        "late_replay_max_ms": null,
+        "late_replay_records": 0,
+        "out_of_order_records": 1
+      },
+      "db_out_of_order": 1
+    },
+    {
+      "case": "W15-10 乱序数据不顶掉最新数据",
+      "pass": true,
+      "detail": "最新一条按观测时刻取，补传的旧样本（timestamp=2002）不覆盖 timestamp=2001，接口返回 2001.0",
+      "attribution": "server",
+      "recorded_at": 1797491791.598437,
+      "latest": {
+        "timestamp": 2001.0,
+        "observed_at": 1797491791.5197084,
+        "age_ms": 79
+      }
+    },
+    {
+      "case": "W15-11 毫秒级换算抖动不判乱序（判定带容差）",
+      "pass": true,
+      "detail": "后到样本观测时刻仅比最新一条早 38 ms，未超过容差 50 ms",
+      "attribution": "server",
+      "recorded_at": 1797491791.6317942,
+      "tolerance_s": 0.05,
+      "delta_s": -0.037866,
+      "row": {
+        "timestamp": 3002.0,
+        "observed_at": 1797491791.5222337,
+        "duplicate": 0,
+        "out_of_order": 0
+      },
+      "response": {
+        "age_basis": "device_transit",
+        "data_id": 8,
+        "from_cache": false,
+        "message": "数据接收成功",
+        "observed_at": 1797491791.5222337,
+        "queued_ms": null,
+        "received_at": 1797491791.6222336,
+        "status": "success",
+        "timestamp": 3002
+      }
+    },
+    {
+      "case": "W15-12 旧固件缺字段时不做无依据判定",
+      "pass": true,
+      "detail": "observed_at=None duplicate=0 out_of_order=0（age_basis=unknown）",
+      "attribution": "server",
+      "recorded_at": 1797491791.6444533,
+      "row": {
+        "timestamp": 4001.0,
+        "observed_at": null,
+        "age_basis": "unknown",
+        "duplicate": 0,
+        "out_of_order": 0
+      },
+      "response": {
+        "age_basis": "unknown",
+        "data_id": 9,
+        "from_cache": false,
+        "message": "数据接收成功",
+        "observed_at": null,
+        "queued_ms": null,
+        "received_at": 1797491791.6317942,
+        "status": "success",
+        "timestamp": 4001
+      }
+    },
+    {
+      "case": "W15-13 超有效期控制命令就地 timeout 并留痕",
+      "pass": true,
+      "detail": "status=timeout error_msg=命令过期：超过 60 秒有效期，未下发，设备恢复后不补执行",
+      "attribution": "server",
+      "recorded_at": 1797491791.6892762,
+      "task_id": "8feeeb85",
+      "row": {
+        "request_id": "8feeeb85",
+        "device_id": "esp32-s3-eye",
+        "sensor": "imu",
+        "status": "timeout",
+        "created_at": 1797491191.666602,
+        "completed_at": 1797491791.677186,
+        "data_id": null,
+        "error_msg": "命令过期：超过 60 秒有效期，未下发，设备恢复后不补执行"
+      },
+      "heartbeat": {
+        "request_id": null
+      }
+    },
+    {
+      "case": "W15-14 过期命令不再下发给设备",
+      "pass": true,
+      "detail": "后续心跳返回 None（不是过期任务 8feeeb85）",
+      "attribution": "server",
+      "recorded_at": 1797491791.7023778,
+      "next_pending": {
+        "request_id": null
+      },
+      "stale_request_id": "8feeeb85"
+    },
+    {
+      "case": "W15-15 过期任务不复活（迟到上报不改回 completed）",
+      "pass": true,
+      "detail": "带过期 request_id 的上报仍入库（HTTP 201），任务状态保持 timeout",
+      "attribution": "server",
+      "recorded_at": 1797491791.714967,
+      "row": {
+        "status": "timeout",
+        "error_msg": "命令过期：超过 60 秒有效期，未下发，设备恢复后不补执行",
+        "completed_at": 1797491791.677186
+      },
+      "response": {
+        "age_basis": "device_transit",
+        "data_id": 10,
+        "from_cache": false,
+        "message": "数据接收成功",
+        "observed_at": 1797491791.6523778,
+        "queued_ms": null,
+        "received_at": 1797491791.7023778,
+        "status": "success",
+        "timestamp": 5001
+      }
+    },
+    {
+      "case": "W15-16 过期命令计入异常统计",
+      "pass": true,
+      "detail": "expired_commands=1",
+      "attribution": "server",
+      "recorded_at": 1797491791.714967,
+      "stats": {
+        "duplicate_records": 0,
+        "expired_commands": 1,
+        "late_replay_max_ms": null,
+        "late_replay_records": 0,
+        "out_of_order_records": 0
+      },
+      "task_id": "8feeeb85"
+    },
+    {
+      "case": "W15-17 已取消请求返回 cancelled 且不新建任务",
+      "pass": true,
+      "detail": "/api/cancel→cancelled；/api/nl_query→cancelled；collection_tasks 数量 1→1",
+      "attribution": "server",
+      "recorded_at": 1797491791.7159724,
+      "cancel_response": {
+        "request_id": "c15cancel",
+        "status": "cancelled"
+      },
+      "query_response": {
+        "message": "任务已取消",
+        "request_id": "c15cancel",
+        "status": "cancelled"
+      },
+      "tasks_before": 1,
+      "tasks_after": 1
+    },
+    {
+      "case": "W15-18 取消标记一次性（处理后摘除，不永久拉黑）",
+      "pass": true,
+      "detail": "'c15cancel' 已从 cancelled_requests 移除，当前集合大小=0",
+      "attribution": "server",
+      "recorded_at": 1797491791.7159724,
+      "cancelled_snapshot": []
+    },
+    {
+      "case": "W15-19 服务不可用返回结构化降级而非静默失败",
+      "pass": true,
+      "detail": "HTTP 503，error/fallback/source 三字段齐备：STT_API_URL 或 STT_API_KEY 未配置 / 请使用文字输入",
+      "attribution": "server",
+      "recorded_at": 1797491791.7376046,
+      "offline_mode_response": {
+        "mode": "off",
+        "ok": true
+      },
+      "stt_status": 503,
+      "stt_body": {
+        "capability_resolution": {
+          "available": false,
+          "basis": "not_configured_no_fallback",
+          "degraded_to": null,
+          "hint": "STT_API_URL 或 STT_API_KEY 未配置",
+          "net_state": "forced_off",
+          "runtime": null
+        },
+        "error": "STT_API_URL 或 STT_API_KEY 未配置",
+        "fallback": "请使用文字输入",
+        "source": "stt_unavailable"
+      }
+    },
+    {
+      "case": "W15-20 同一事件重复到达只保留一条提醒",
+      "pass": true,
+      "detail": "重复事件回填同一条询问 inq-6c5bd54680，当前 asking 询问 1 条",
+      "attribution": "server",
+      "recorded_at": 1797491791.8425822,
+      "first": {
+        "inquiry_id": "inq-6c5bd54680",
+        "suppressed": null
+      },
+      "second": {
+        "inquiry_id": "inq-6c5bd54680",
+        "suppressed": null
+      },
+      "asking": [
+        {
+          "inquiry_id": "inq-6c5bd54680",
+          "request_id": "2b83e088",
+          "status": "asking"
+        }
+      ]
+    },
+    {
+      "case": "W15-21 已答复的询问重复答复不再触发后续动作",
+      "pass": true,
+      "detail": "首次 200，重复 409 且 duplicate=True",
+      "attribution": "server",
+      "recorded_at": 1797491791.8542252,
+      "first_answer": {
+        "status": 200,
+        "body": {
+          "answered_at": 1797491791.8425822,
+          "attempt_no": 0,
+          "attempt_text": "首次询问",
+          "config_version": 1,
+          "cooldown_remaining_s": 600,
+          "cooldown_until": 1797492391.8425822,
+          "created_at": 1797491791.796296,
+          "created_at_text": "2026-12-17 15:16:31",
+          "decision": "decline",
+          "decision_channel": "ui",
+          "device_id": "esp32-s3-eye",
+          "event_key": "0b0d73b500ef951e",
+          "expires_at": 1797491821.796296,
+          "feedback": "ignore",
+          "inquiry_id": "inq-6c5bd54680",
+          "max_retake": 2,
+          "message": "好的，不再重拍；同类情况暂时不会再打扰你",
+          "note": "用户选择不用了",
+          "question": "镜头可能被挡住了，这一张看不出周围情况。要重拍一张吗？",
+          "reason": "blocked",
+          "reason_label": "画面被遮挡",
+          "remaining_s": 30,
+          "request_id": "2b83e088",
+          "retake_request_id": null,
+          "session_id": "sess-f998b237",
+          "source": "device",
+          "status": "declined",
+          "trigger": "device",
+          "usability_snapshot": null
+        }
+      },
+      "repeat_answer": {
+        "status": 409,
+        "body": {
+          "duplicate": true,
+          "error": "询问已是 declined 状态，本次答复不再生效",
+          "inquiry": {
+            "answered_at": 1797491791.8425822,
+            "attempt_no": 0,
+            "attempt_text": "首次询问",
+            "config_version": 1,
+            "cooldown_remaining_s": 600,
+            "cooldown_until": 1797492391.8425822,
+            "created_at": 1797491791.796296,
+            "created_at_text": "2026-12-17 15:16:31",
+            "decision": "decline",
+            "decision_channel": "ui",
+            "device_id": "esp32-s3-eye",
+            "event_key": "0b0d73b500ef951e",
+            "expires_at": 1797491821.796296,
+            "feedback": "ignore",
+            "inquiry_id": "inq-6c5bd54680",
+            "max_retake": 2,
+            "note": "用户选择不用了",
+            "question": "镜头可能被挡住了，这一张看不出周围情况。要重拍一张吗？",
+            "reason": "blocked",
+            "reason_label": "画面被遮挡",
+            "remaining_s": 30,
+            "request_id": "2b83e088",
+            "retake_request_id": null,
+            "session_id": "sess-f998b237",
+            "source": "device",
+            "status": "declined",
+            "trigger": "device",
+            "usability_snapshot": null
+          }
+        }
+      }
+    },
+    {
+      "case": "W15-22 补传晚到仍落库保留历史但不计乱序",
+      "pass": true,
+      "detail": "观测时刻比最新一条早约 60s 的补传：out_of_order=0 queued_ms=60000；乱序累计保持 0",
+      "attribution": "server",
+      "recorded_at": 1797491791.8793797,
+      "before_stats": {
+        "duplicate_records": 0,
+        "expired_commands": 1,
+        "late_replay_max_ms": null,
+        "late_replay_records": 0,
+        "out_of_order_records": 0
+      },
+      "after_stats": {
+        "duplicate_records": 0,
+        "expired_commands": 1,
+        "late_replay_max_ms": 60000,
+        "late_replay_records": 1,
+        "out_of_order_records": 0
+      },
+      "row": {
+        "timestamp": 3002.0,
+        "observed_at": 1797491731.8678174,
+        "from_cache": 1,
+        "queued_ms": 60000,
+        "duplicate": 0,
+        "out_of_order": 0
+      }
+    },
+    {
+      "case": "W15-23 补传迟到单列计数且与库内一致",
+      "pass": true,
+      "detail": "stats=1 库内=1（补传前 0），最大滞留 60000 ms",
+      "attribution": "server",
+      "recorded_at": 1797491791.880391,
+      "stats": {
+        "duplicate_records": 0,
+        "expired_commands": 1,
+        "late_replay_max_ms": 60000,
+        "late_replay_records": 1,
+        "out_of_order_records": 0
+      },
+      "db_late_replay": 1
+    },
+    {
+      "case": "W15-24 实时流真乱序仍被检出（判定能力未被关掉）",
+      "pass": true,
+      "detail": "不带 from_cache 的同为早观测样本 out_of_order=1，乱序累计 0 → 1",
+      "attribution": "server",
+      "recorded_at": 1797491791.891943,
+      "row": {
+        "timestamp": 3003.0,
+        "observed_at": 1797491786.880391,
+        "from_cache": 0,
+        "duplicate": 0,
+        "out_of_order": 1
+      }
+    }
+  ]
+}

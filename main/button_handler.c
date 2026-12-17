@@ -23,6 +23,7 @@
 #include "inquiry_handler.h"
 #include "offline_buffer.h"
 #include "wifi_manager.h"
+#include "http_uploader.h"   /* SERVER_BASE_URL 单点定义（第 16 周：避免地址双处硬编码漂移） */
 #include "vps_credentials.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -54,8 +55,7 @@ static const char *TAG = "BTN";
 /* 服务端回应轮询间隔（ms） */
 #define RESPONSE_POLL_INTERVAL_MS  2000
 
-/* 服务端基础 URL（VPS 部署） */
-#define SERVER_BASE_URL     "http://123.58.43.162/groups/liuyu"
+/* 服务端基础 URL：统一在 http_uploader.h 定义，此处不再重复硬编码 */
 
 /* HTTP 响应缓冲区大小 */
 #define HTTP_RESP_BUF_SIZE  512
